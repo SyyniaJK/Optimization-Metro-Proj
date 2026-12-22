@@ -1,0 +1,127 @@
+[
+  {
+    "line": "1",
+    "edges": 27,
+    "neighbors": 1
+  },
+  {
+    "line": "2",
+    "edges": 30,
+    "neighbors": 1
+  },
+  {
+    "line": "3",
+    "edges": 28,
+    "neighbors": 1
+  },
+  {
+    "line": "4",
+    "edges": 26,
+    "neighbors": 2
+  },
+  {
+    "line": "5",
+    "edges": 18,
+    "neighbors": 3
+  },
+  {
+    "line": "6",
+    "edges": 27,
+    "neighbors": 1
+  },
+  {
+    "line": "7",
+    "edges": 32,
+    "neighbors": 1
+  },
+  {
+    "line": "8",
+    "edges": 29,
+    "neighbors": 1
+  },
+  {
+    "line": "9",
+    "edges": 34,
+    "neighbors": 1
+  },
+  {
+    "line": "10",
+    "edges": 36,
+    "neighbors": 3
+  },
+  {
+    "line": "11",
+    "edges": 39,
+    "neighbors": 3
+  },
+  {
+    "line": "12",
+    "edges": 31,
+    "neighbors": 1
+  },
+  {
+    "line": "13",
+    "edges": 30,
+    "neighbors": 1
+  },
+  {
+    "line": "14",
+    "edges": 29,
+    "neighbors": 1
+  },
+  {
+    "line": "15",
+    "edges": 29,
+    "neighbors": 1
+  },
+  {
+    "line": "16",
+    "edges": 12,
+    "neighbors": 1
+  },
+  {
+    "line": "17",
+    "edges": 13,
+    "neighbors": 1
+  },
+  {
+    "line": "18",
+    "edges": 30,
+    "neighbors": 1
+  },
+  {
+    "line": "19",
+    "edges": 5,
+    "neighbors": 1
+  },
+  {
+    "line": "20",
+    "edges": 6,
+    "neighbors": 1
+  },
+  {
+    "line": "SZ11",
+    "edges": 27,
+    "neighbors": 1
+  },
+  {
+    "line": "T1",
+    "edges": 23,
+    "neighbors": 1
+  },
+  {
+    "line": "T2",
+    "edges": 30,
+    "neighbors": 1
+  },
+  {
+    "line": "JS",
+    "edges": 7,
+    "neighbors": 1
+  },
+  {
+    "line": "MG",
+    "edges": 1,
+    "neighbors": 1
+  }
+]

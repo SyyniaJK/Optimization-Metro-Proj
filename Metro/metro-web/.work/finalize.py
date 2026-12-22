@@ -1,0 +1,3 @@
+from pathlib import Path
+p=Path('dist/app.js');s=p.read_text(encoding='utf8').replace('focusedStation=null, focusedEdge=null,','focusedStation=null,').replace(" const previewLayer=make('g',{'aria-hidden':'true','data-export-omit':''},svg), hitLayer=",' const hitLayer=');s=s.replace('function selectLine(l){selected=l;', 'function selectLine(l){lastClick=null;selected=l;');p.write_text(s,encoding='utf8')
+p=Path('scripts/verify.cjs');p.write_text("const {execFileSync}=require('node:child_process');\nconst path=require('node:path');\nfor(const script of ['verify-interactions.cjs','verify-live-colors.cjs'])execFileSync(process.execPath,[path.join(__dirname,script)],{stdio:'inherit'});\n",encoding='utf8')

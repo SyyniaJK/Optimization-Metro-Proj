@@ -1,0 +1,10 @@
+from pathlib import Path
+p=Path('metro-web/scripts/build.py');s=p.read_text(encoding='utf8');s=s.replace("line.setdefault('displayName'", "if line['id']=='MG':line['displayName']='磁浮'\n line.setdefault('displayName'")
+s=s.replace("'stationKey':st['place'],'extra':True", "'stationKey':st['place'],'extra':True,'anchor':[st['x'],st['y']]")
+s=s.replace("((previous['box'][0]-label['box'][0])**2+(previous['box'][1]-label['box'][1])**2)**.5<25", "sum((a-b)**2 for a,b in zip(previous.get('anchor',previous['box'][:2]),label.get('anchor',label['box'][:2])))**.5<25")
+p.write_text(s,encoding='utf8')
+p=Path('metro-web/dist/app.js');s=p.read_text(encoding='utf8');s=s.replace("x,y,width:24,height:24},g)","x,y:y+2.04,width:24.48,height:18.13,preserveAspectRatio:'none'},g)")
+s=s.replace("function changed(){save();renderMap();", "function changed(){save();renderMap();layoutAuxiliaryLabels();")
+s=s.replace("function layoutAuxiliaryLabels(){const all", "function layoutAuxiliaryLabels(){svg.getElementById('label-leaders')?.remove();const all")
+p.write_text(s,encoding='utf8')
+p=Path('metro-web/dist/style.css');s=p.read_text(encoding='utf-8-sig');s="@property --line { syntax: '<color>'; inherits: true; initial-value: #bfc6c3; }\n@property --sign-line { syntax: '<color>'; inherits: true; initial-value: #bfc6c3; }\n"+s;s=s.replace('transition:--theme 380ms ease-out','transition:--theme 380ms ease-out,--line 380ms ease-out');s=s.replace('transition:opacity 180ms ease-out,visibility 180ms','transition:opacity 180ms ease-out,visibility 180ms,--sign-line 300ms ease-out');p.write_text(s,encoding='utf8')
