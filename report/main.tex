@@ -1,0 +1,26 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+% 在 config.tex 填写课程信息，在 body.tex 写正文。编译本文件。
+\documentclass{shureport}
+\usepackage{tikz,fancyhdr}
+\input{config}
+\input{layout}
+\begin{document}
+\raggedbottom
+\ifShowCover\input{cover}\fi
+\title{\heiti\ReportTitle}
+\author{\ifdefempty{\StudentName}{}{\StudentName\quad\StudentID\\[2pt]}\normalfont 上海大学\SchoolName\quad\ReportDate}
+\maketitle
+\thispagestyle{plain}
+\ifShowAbstract
+  \begin{SHUAbstract}{摘要}
+  \input{abstract}
+  \end{SHUAbstract}
+\fi
+\ifShowTOC
+  \tableofcontents
+  \clearpage
+\fi
+\input{body}
+\ifShowExample\clearpage\input{examples}\fi
+\end{document}

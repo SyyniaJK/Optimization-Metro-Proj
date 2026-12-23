@@ -1,0 +1,39 @@
+% !TeX root = main.tex
+\hypersetup{pageanchor=false}
+\thispagestyle{empty}
+\begingroup
+\setlength{\parindent}{0pt}\setlength{\parskip}{0pt}
+\begin{tikzpicture}[remember picture,overlay]
+\node[anchor=center,inner sep=0pt] at (current page.center)
+  {\includegraphics[width=\paperwidth,height=\paperheight]{assets/cover-art.pdf}};
+\tikzset{centred/.style={anchor=center,inner sep=0pt,text=navy,align=center}}
+\newcommand{\coveritem}[2]{\node[centred] at ([yshift=-#1mm]current page.north){#2};}
+\coveritem{35}{\includegraphics[width=66mm]{assets/shu-cover-logo.png}}
+\coveritem{57}{\heiti\fontsize{13}{17}\selectfont\SchoolName}
+\ifdefempty{\SchoolEnglish}{}{\coveritem{64}{\color{coverblue}\fontsize{10.5}{14}\selectfont\SchoolEnglish}}
+\coveritem{86}{\parbox{154mm}{\centering
+  {\heiti\fontsize{18}{22}\selectfont\CourseName\par}
+  \ifdefempty{\CourseEnglish}{}{\vspace{1.8mm}{\color{covergold}\fontsize{11.5}{14}\selectfont\bfseries\MakeUppercase{\CourseEnglish}\par}}}}
+\coveritem{109}{\heiti\fontsize{35}{42}\selectfont\ReportType}
+\ifdefempty{\TypeEnglish}{}{\coveritem{121}{\color{coverblue}\fontsize{14}{17}\selectfont\itshape\TypeEnglish}}
+\coveritem{158}{\parbox{155mm}{\centering
+  {\heiti\fontsize{16.5}{23}\selectfont\ReportTitle\par}
+  \ifdefempty{\TitleEnglish}{}{\vspace{2.4mm}{\color{coverblue}\fontsize{12}{15}\selectfont\TitleEnglish\par}}}}
+\coveritem{210}{\fontsize{13.5}{18}\selectfont
+\renewcommand{\arraystretch}{1.65}%
+\begin{tabular}{@{}r@{\hspace{4mm}}l@{}}
+\heiti 姓名：& \ifdefempty{\StudentName}{\textcolor{rulegray}{\rule{38mm}{.5pt}}}{\StudentName}\\
+\heiti 学号：& \ifdefempty{\StudentID}{\textcolor{rulegray}{\rule{38mm}{.5pt}}}{\StudentID}\\
+\ifdefempty{\TeacherName}{}{\heiti 教师：& \TeacherName\\}
+\ifdefempty{\ReportDate}{}{\heiti 日期：& \ReportDate\\}
+\end{tabular}}
+\ifShowScore
+\node[centred,anchor=east] at ([xshift=-23mm,yshift=42mm]current page.south east)
+  {\heiti\fontsize{11}{14}\selectfont 得分\quad\textcolor{rulegray}{\rule{23mm}{.5pt}}};
+\fi
+\end{tikzpicture}
+\null
+\endgroup
+\clearpage
+\setcounter{page}{1}
+\hypersetup{pageanchor=true}

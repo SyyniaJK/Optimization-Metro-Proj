@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>上海地铁突发中断双层发车频率优化 · 交互路网与课内算法实验室</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-badge">SH</div>
+      <div>
+        <div class="brand-title">上海地铁短区间中断 · 双层发车频率优化</div>
+        <div class="brand-sub">上海大学《最优化方法》课程综合项目 · Ch.1 / Ch.3 / Ch.4 / Ch.5 / Ch.7 实证平台</div>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a href="#sec-map">18线交互路网</a>
+      <a href="#sec-dual">Ch.7对偶实验室</a>
+      <a href="#sec-conv">Ch.3/4/5收敛对比</a>
+      <a href="#sec-braess">类Braess陷阱解析</a>
+      <button id="theme-toggle" class="btn-theme" type="button">☀ 浅色投影模式</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Hero Banner -->
+    <section class="hero-banner">
+      <div>
+        <div class="hero-title">2号线“人民广场—南京东路”短区间突发中断 · 全网应急运力协同优化</div>
+        <div class="hero-sub">
+          基于频率凸重构（<span class="mono">f = 60/h</span>）、拉格朗日对偶 KKT（相对间隙 <span class="mono">3.91e-15</span>）与双层分层投影 BFGS，
+          在相同 <strong>20 班/小时</strong> 预算下自动发掘 <strong>14 号线越江平行走廊</strong>，全面超越原版 3 线离散穷举。
+        </div>
+      </div>
+      <div class="hero-pills">
+        <span class="pill good">系统总目标 -23.0%</span>
+        <span class="pill good">换乘超载 -82.5%</span>
+        <span class="pill info">18 线对偶求解 11.5 ms</span>
+        <span class="pill warn">1.35× 客流激增 -52.6%</span>
+      </div>
+    </section>
+
+    <!-- Section 1: Interactive 18-Line Shanghai Metro Map -->
+    <section id="sec-map" class="section" style="margin-top:0">
+      <div class="scenario-bar" id="scenario-bar">
+        <button class="sc-btn" data-sc="normal">正常运营 (基准)</button>
+        <button class="sc-btn" data-sc="faultBase">故障未优化 (99.6k)</button>
+        <button class="sc-btn" data-sc="origEnum3L">原版 3 线穷举 (77.7k)</button>
+        <button class="sc-btn" data-sc="course3L">CourseOpt 3L (77.3k)</button>
+        <button class="sc-btn active" data-sc="course8L">★ CourseOpt 8L · 发现14号线 (76.6k)</button>
+        <button class="sc-btn" data-sc="course18L">CourseOpt 18L 全网 (76.6k)</button>
+        <button class="sc-btn trap" data-sc="dualTrap">⚠ 单层对偶陷阱 · 9号线 (88.7k)</button>
+        <button class="sc-btn" data-sc="surge8L">1.35× 客流激增 · CourseOpt 8L</button>
+      </div>
+
+      <div class="map-workspace">
+        <!-- Interactive SVG Metro Map -->
+        <div class="card">
+          <div class="map-shell" id="map-shell">
+            <div class="map-toolbar">
+              <button class="map-btn" id="btn-focus-core">🎯 聚焦核心中断走廊</button>
+              <button class="map-btn" id="btn-fit-all">🗺 全网 18 线全景</button>
+              <button class="map-btn" id="btn-zoom-in">＋ 放大</button>
+              <button class="map-btn" id="btn-zoom-out">－ 缩小</button>
+              <button class="map-btn" id="btn-toggle-labels">🏷 站名标注</button>
+              <button class="map-btn" id="btn-toggle-callouts">✨ 优化浮标</button>
+              <button class="map-btn" id="btn-toggle-hud">📊 图内总览</button>
+            </div>
+            <div class="map-hud" id="map-hud"></div>
+            <svg id="metro-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+            <div class="map-tooltip" id="map-tooltip"></div>
+            <div class="map-legend">
+              <span class="leg-item"><span class="leg-swatch" style="background:#f43f5e;height:5px"></span>2号线中断区间</span>
+              <span class="leg-item"><span class="leg-swatch" style="background:#10b981;height:5px"></span>应急加密流光线路</span>
+              <span class="leg-item"><span class="leg-dot" style="border:2px dashed #f43f5e;background:transparent"></span>优化前超载虚线环 (2,179)</span>
+              <span class="leg-item"><span class="leg-dot" style="background:rgba(244,63,94,.78)"></span>优化后剩余超载环</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Telemetry Dock -->
+        <div class="telemetry-stack">
+          <div class="card card-pad">
+            <div class="card-title">
+              <span id="sc-title">CourseOpt 8L（8 线走廊网）</span>
+              <span class="pill info mono" id="sc-budget-badge">B = 20.00 / 20 班/h</span>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">系统总目标 Objective</div>
+                <div class="kpi-val mono" id="kpi-obj">--</div>
+                <div class="kpi-delta" id="kpi-obj-delta">--</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">系统平均损失 (min/人)</div>
+                <div class="kpi-val mono" id="kpi-loss">--</div>
+                <div class="kpi-delta" id="kpi-loss-delta">--</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">换乘站超载 (人/h)</div>
+                <div class="kpi-val mono" id="kpi-trex">--</div>
+                <div class="kpi-delta" id="kpi-trex-delta">--</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">线路超载 / 调度成本</div>
+                <div class="kpi-val mono" id="kpi-lineex">--</div>
+                <div class="kpi-delta delta-neutral" id="kpi-disp">--</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="card-title">
+              <span>Top-5 换乘枢纽客流负荷（容量阈值 4,300 人/h）</span>
+            </div>
+            <div class="bar-list" id="transfer-bars"></div>
+          </div>
+
+          <div class="card card-pad" style="flex:1">
+            <div class="card-title">
+              <span>各线路发车间隔与额外加开班次</span>
+              <span class="section-desc" style="font-size:11.5px">点击或悬停地图线路联动高亮</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>线路</th>
+                    <th>正常间隔</th>
+                    <th>优化间隔</th>
+                    <th>加开(班/h)</th>
+                    <th>负荷率</th>
+                  </tr>
+                </thead>
+                <tbody id="line-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Ch.7 Lagrangian Dual Lab -->
+    <section id="sec-dual" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-tag">Chapter 1 + Chapter 7 · Live Browser Solver</span>
+          <h2>实时拉格朗日对偶与 KKT 影子价格实验室</h2>
+          <div class="section-desc">
+            浏览器端直接运行 <span class="mono">solveLagrangianDualKKT</span>（频率凸规划 + 一维牛顿内层 + 对偶二分），实时拖动应急预算 <span class="mono">B</span> 与调度权重 <span class="mono">η</span>，观察强对偶间隙与全网运力影子价格 <span class="mono">λ*(B)</span> 的即时响应。
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card card-pad">
+          <div class="card-title">
+            <span>交互参数调节（固定客流严格凸子问题）</span>
+            <div class="seg-group" id="dual-scope-group">
+              <button class="seg-btn" data-scope="3">3 线</button>
+              <button class="seg-btn active" data-scope="8">8 线走廊</button>
+              <button class="seg-btn" data-scope="18">全网 18 线</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <span>应急总加开预算 <strong>B</strong></span>
+            <input id="slider-B" type="range" min="2" max="40" step="1" value="20" />
+            <span class="mono" id="val-B" style="min-width:74px;text-align:right">20 班/h</span>
+          </div>
+          <div class="control-row">
+            <span>单位调度成本权重 <strong>η</strong></span>
+            <input id="slider-eta" type="range" min="10" max="250" step="5" value="50" />
+            <span class="mono" id="val-eta" style="min-width:74px;text-align:right">50</span>
+          </div>
+
+          <div class="kpi-grid" style="margin:14px 0">
+            <div class="kpi-box">
+              <div class="kpi-label">最优影子价格 λ*(B)</div>
+              <div class="kpi-val mono" style="color:var(--accent)" id="dual-lam">--</div>
+              <div class="kpi-delta delta-neutral">每增 1 班应急列车的边际减损</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">强对偶相对间隙 |v(P)-v(D)|/|v(P)|</div>
+              <div class="kpi-val mono" style="color:var(--accent-2)" id="dual-gap">--</div>
+              <div class="kpi-delta delta-neutral" id="dual-time">KKT 残差 = 0.00e+00</div>
+            </div>
+          </div>
+
+          <button class="btn-primary" id="btn-sync-dual-map" type="button">
+            ⚡ 将当前对偶解实时投影到上方 18 线地铁地图
+          </button>
+        </div>
+
+        <div class="card card-pad">
+          <div class="card-title">
+            <span>实时最优加开运力分布（trains/hour）</span>
+            <span class="mono" style="font-size:12px;color:var(--text-muted)" id="dual-used-lbl">--</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvas-dual-bars" height="250"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Ch.3 / Ch.4 / Ch.5 / SUE / Pareto Charts -->
+    <section id="sec-conv" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-tag">Chapters 3, 4, 5 &amp; 7 · Verified MATLAB Traces</span>
+          <h2>课内五章算法收敛曲线与预算 Pareto 前沿</h2>
+          <div class="section-desc">以下曲线均直接读取自 MATLAB R2026b 实测数据（<span class="mono">course_opt_results.mat</span>），真实呈现二次 / 超线性 / 线性收敛速率分层与强对偶验证。</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card card-pad">
+          <div class="card-title">
+            <span>Ch.3/4 算法收敛对比 (m=8)</span>
+            <div class="seg-group" id="ch4-metric-group">
+              <button class="seg-btn active" data-metric="grad">||g_k||</button>
+              <button class="seg-btn" data-metric="obj">L_k - L*</button>
+            </div>
+          </div>
+          <div class="canvas-box"><canvas id="canvas-ch4" height="250"></canvas></div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="card-title">
+            <span>Ch.5 非线性最小二乘 vs Fisk SUE</span>
+            <div class="seg-group" id="ch5-mode-group">
+              <button class="seg-btn active" data-mode="ch5">Ch.5 标定</button>
+              <button class="seg-btn" data-mode="sue">Fisk SUE</button>
+            </div>
+          </div>
+          <div class="canvas-box"><canvas id="canvas-ch5-sue" height="250"></canvas></div>
+        </div>
+
+        <div class="card card-pad">
+          <div class="card-title">
+            <span>Ch.7 影子价格 λ*(B) 与 Pareto 前沿</span>
+            <div class="seg-group" id="pareto-mode-group">
+              <button class="seg-btn active" data-mode="pareto">Pareto</button>
+              <button class="seg-btn" data-mode="lam">影子价格</button>
+            </div>
+          </div>
+          <div class="canvas-box"><canvas id="canvas-pareto" height="250"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Braess Trap & Benchmark Table -->
+    <section id="sec-braess" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-tag">Bi-Level Optimization Insight</span>
+          <h2>双层非凸“类 Braess 换乘陷阱”与 14 号线自动发现机理</h2>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="insight-card bad">
+          <h3>⚠ 单层固定客流对偶解陷阱（目标 88,689 · 换乘超载 2,162 人/h）</h3>
+          <p>
+            当只看故障初期固定客流负荷时，9 号线以 10,741 人/h 位列全网第二，第 7 章单层对偶解会将大量运力投给 9 号线（4.0 → 3.17 min）。但在双层反馈中，加密 9 号线反而吸引更多越江客流在 <strong>世纪大道（2/9 号线共用换乘枢纽）</strong> 换乘，令世纪大道持续超载 2,162 人/h，被困在劣质局部极小（类 Braess 悖论）。
+          </p>
+        </div>
+        <div class="insight-card good">
+          <h3>✓ 分层热启动 + 两尺度投影 BFGS（目标 76,649 · 换乘超载 382 人/h）</h3>
+          <p>
+            引入嵌套可行域分层热启动（<span class="mono">X₃ ⊂ X₈ ⊂ X₁₈</span>）与两尺度有限差分投影 BFGS 后，算法成功跨越路径切换阈值，自动发现上海地铁 <strong>14 号线（5.5 → 3.78 min，静安寺—大世界—豫园—陆家嘴）</strong> 这一真实平行越江分流干线，协同 2 号线（1.97 min）与 10 号线（3.98 min）在零新增预算下将世纪大道换乘超载再压低至 382 人/h（-82.5%）。
+          </p>
+        </div>
+      </div>
+
+      <div class="card card-pad" style="margin-top:16px">
+        <div class="card-title">
+          <span>实验 2（18 线全网规模）七类课内求解器精确度与耗时汇总表</span>
+          <span class="section-desc" style="font-size:12px">原始最优值 = 141,518.63 · 最优影子价格 λ* = 707.25</span>
+        </div>
+        <div class="table-wrap" style="max-height:none">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>课内求解器</th>
+                <th>相对间隙 / 误差</th>
+                <th>最大频率偏差</th>
+                <th>KKT 平稳性</th>
+                <th>迭代步数</th>
+                <th>耗时 (ms)</th>
+              </tr>
+            </thead>
+            <tbody id="exp2-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>上海大学《最优化方法》（07B15004）综合性项目 · ShawdeanDory · 报告日期 2026年12月29日</span>
+      <span>18 线矢量拓扑经 RDP 抽稀压缩至 129 KB · 零外部依赖 · 支持离线打开与 GitHub Pages 直接部署</span>
+    </footer>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="solvers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

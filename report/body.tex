@@ -1,0 +1,446 @@
+% !TeX root = main.tex
+% ==========================================================================
+% 正文：面向上海地铁短区间突发中断的双层发车频率优化
+% 严格遵循《最优化方法》课程第 1、3、4、5、7 章理论体系与 MATLAB 实证
+% ==========================================================================
+
+\section{项目要求}
+
+\subsection{课程定位与综合性项目目标}
+《最优化方法》（课程编号 07B15004）旨在系统建立最优化问题的数学建模理论、凸分析与最优性条件、经典数值迭代算法及工程求解能力\upcite{1}。按照课程综合调研报告的考核要求，本项目围绕“实际工程场景抽象 $\to$ 数学模型建立与凸性分析 $\to$ 课内核心算法设计与编程实现 $\to$ 最优性理论证明与数值验算 $\to$ MATLAB 实证与敏感性分析”展开完整研究，力求在理论严谨性、算法多样性与工程可解释性三个维度形成闭环。
+
+\subsection{选题背景与核心改进目标}
+上海地铁作为全球客流量最大的城市轨道交通网络之一，中心城区换乘节点高度密集。当核心干线（如 2 号线“人民广场—南京东路”区间）因信号、供电或列车故障发生临时中断时，跨江与核心区通勤客流将迅速绕行至邻近线路与枢纽站，造成换乘通道严重积压与级联延误。
+
+项目前期原型虽然构建了 18 条线路状态图、多路径 Logit 客流分配和排队评价框架，但存在三项制约其达到《最优化方法》课程高标准的短板：（1）上层求解器仅对 2、8、10 号线采用 $0.5\text{ min}$ 步长的离散网格穷举，既未用到课程核心数值优化方法，又受限于组合爆炸（若扩展至 8 线或 18 线，离散组合数将分别飙升至 $5.76\times 10^6$ 与 $10^{14}$ 以上）；（2）为压缩穷举耗时，优化搜索阶段将全量 84 对 OD 截断为 8 对抽样且关闭拥堵反馈，造成“优化目标与最终评价目标不一致”；（3）以发车间隔 $h_l$ 为决策变量导致总加开班次约束呈非线性非凸形态，掩盖了问题内在的凸结构。
+
+为此，本文制定了四项系统性升级目标：
+\begin{enumerate}
+  \item \textbf{频率凸重构与光滑化（第 1、5 章）}：通过变量替换 $f_l = 60/h_l$ 将资源可行域转化为标准凸多面集，并利用非线性最小二乘（Gauss–Newton 与 Levenberg–Marquardt）标定光滑凸拥堵函数；
+  \item \textbf{课内多算法求解与强对偶认证（第 3、4、7 章）}：自主编写拉格朗日对偶分解、0.618 法、三点二次插值、最速下降法、再开始 FR-CG、BFGS 拟牛顿法与信赖域折线法（Dog-leg），在 3/8/18 线规模上对比收敛速度、KKT 残差与强对偶间隙；
+  \item \textbf{消除抽样失真与双层闭环优化}：通过整数索引预计算实现原版全量 84-OD 仿真器零误差 5 倍加速，升级下层客流分配为 Fisk 随机用户均衡（SUE）流量平均 MSA，并构建分层子空间热启动与两尺度投影 BFGS 逃逸双层非凸局部极小；
+  \item \textbf{全网协同验证与交互可视化}：在完全相同的 20 班/小时应急预算下验证全网协同调度相对原版穷举的严格优势，并开发离线/网页交互式上海地铁应急调度可视化前端。
+\end{enumerate}
+
+\section{问题概述}
+
+\subsection{问题描述与双层数学模型}
+以上海地铁 1--18 号线构成的简化网络为研究对象，构造“站点—线路”双层状态图 $G=(V,E)$：每个状态节点 $v=(s,l)\in V$ 表示乘客位于物理车站 $s$ 的线路 $l$ 站台；同线相邻站之间连接乘车边 $e\in E_{\text{ride}}$，同一物理换乘站的不同线路节点之间连接换乘边 $e\in E_{\text{tr}}$。主线故障场景设定为早高峰 1 小时（$T=60\text{ min}$，全网 84 对有效 OD，总客流 41,708 人次）内，2 号线“人民广场—南京东路”区间双向中断，即从状态图 $G$ 中删除对应乘车边。
+
+受限于应急车辆、司机排班与信号追踪间隔，调度中心需在受控线路集合 $S \subseteq \{1,\dots,18\}$（$|S|=m$）内调整各线发车间隔 $h_l$（分钟），或等价调整\textbf{发车频率} $f_l = 60/h_l$（班/小时）。记各线正常运营频率为 $f_l^0 = 60/h_l^0$，最小安全发车间隔 $h_{\min}=1.5\text{ min}$ 对应最大安全频率 $f_l^{\max}=60/h_{\min}=40\text{ 班/小时}$，总应急加开班次上限为 $B=20\text{ 班/小时}$。
+
+遵循公共交通网络双层频率优化（TNFSP）经典框架\upcite{2,3}，建立如下主从双层优化模型：
+
+\paragraph{上层优化问题（应急运力配置）}
+在满足安全追踪间隔与总应急资源约束的凸多面集 $X$ 上，最小化由乘客广义延误、线路与换乘站超载排队惩罚、未服务惩罚及额外发车调度成本构成的系统总目标：
+\begin{equation}\label{eq:upper-model}
+\begin{aligned}
+  \min_{f \in \mathbb{R}^m}\quad & J(f) = \alpha \sum_{p \in \mathcal{P}} v_p(f)\,\max\!\big(0, C_p(f) - C_p^0\big)
+  + \beta w_q \Big(\sum_{l=1}^{18} E_l^{\text{line}}(f) + \sum_{s\in \mathcal{S}_{\text{tr}}} E_s^{\text{tr}}(f)\Big)
+  + \eta \sum_{l \in S} (f_l - f_l^0) \\
+  \text{s.t.}\quad & f_l^0 \le f_l \le f_l^{\max}, \qquad \forall l \in S, \\
+  & \sum_{l \in S} (f_l - f_l^0) \le B,
+\end{aligned}
+\end{equation}
+其中，列车单向小时运能为 $C_{\text{line},l}(f_l)=C_{\text{train}} f_l$（单列车定员 $C_{\text{train}}=850$ 人）；线路超载量 $E_l^{\text{line}}(f)=\max(0, V_l(f)-C_{\text{train}}f_l)$，换乘站超载量 $E_s^{\text{tr}}(f)=\max(0, U_s(f)-C_{\text{tr}})$（枢纽换乘能力 $C_{\text{tr}}=4300$ 人/小时）；模型主线权重沿用基线配置 $\alpha=1.0$、$\beta=3.0$、$w_q=0.35$、$\eta=50.0$，以保证与原版基线严格同口径对比。系统平均损失定义为 $\bar{L}=L_{\text{sys}}/N_{\text{pax}}$（单位：分钟/人）。
+
+\paragraph{下层均衡问题（拥堵反馈随机用户均衡）}
+给定上层频率向量 $f$（即发车间隔 $h_l=60/f_l$），乘客在故障路网中依据广义出行费用（乘车时间、起始候车 $0.5h_l$、换乘候车 $0.25(h_{l_1}+h_{l_2})$ 及拥堵排队附加延误）按多项式 Logit 规则在候选路径集合 $\mathcal{K}_{rs}$ 上分配流量：
+\begin{equation}\label{eq:logit}
+  P_k^{rs} = \frac{\exp(-\theta\, \tilde{C}_k^{rs})}{\sum_{j\in \mathcal{K}_{rs}} \exp(-\theta\, \tilde{C}_j^{rs})}, \qquad \theta = 0.22.
+\end{equation}
+线路排队延误与换乘站二次排队延误分别为 $d_l^{\text{line}} = h_l \max(0, \rho_l - 1)$ 与 $d_s^{\text{tr}} = \kappa_s \max(0, U_s/C_{\text{tr}} - 1)^2$（$\rho_l = V_l/(C_{\text{train}}f_l)$，$\kappa_s = 8$）。由 Fisk\upcite{4} 与 Cepeda 等\upcite{5} 的理论可知，含拥堵反馈的 Logit 路径分配等价于带有熵项与路段阻抗积分的严格凸随机用户均衡（SUE）规划问题。
+
+\subsection{典型应用场景}
+所建模型与求解框架可直接服务于以下四类城市轨道交通运营决策场景：
+\begin{itemize}
+  \item \textbf{核心区间突发设备故障与临时封锁}：如 2 号线越江咽喉段因信号或供电故障短时中断，快速决策哪些外围与平行走廊线路最值得加密；
+  \item \textbf{早高峰枢纽换乘拥堵精准疏解}：量化追踪绕行客流向世纪大道、南京东路、陆家嘴等大型换乘站聚集的级联过程，避免盲目加密反而加剧局部换乘瓶颈；
+  \item \textbf{突发大客流叠加故障压力调度}：在大型活动散场或极端天气导致客流激增 $1.35\times$ 时，同时压降线路超载与换乘站积压；
+  \item \textbf{应急车底与乘务预算配置评估}：借助拉格朗日对偶乘子（影子价格 $\lambda^*(B)$）直接测算每增配 1 班/小时应急列车所能换取的边际延误减损，为运营部门制定车底预案提供定量依据。
+\end{itemize}
+
+\section{问题求解}
+
+\subsection{总体求解思路}
+直接对双层问题~\eqref{eq:upper-model}--\eqref{eq:logit} 做离散穷举在 $m\ge 6$ 时完全不可行，而单靠黑盒启发式又难以提供最优性保证。本文设计了“\textbf{光滑凸化 $\to$ 精确对偶分解 / 课内算法求解 $\to$ 流量平均 SUE 均衡 $\to$ 分层子空间投影 BFGS 精修}”的四阶段协同求解框架，将课程五章核心方法有机融入同一工程闭环：
+\begin{enumerate}
+  \item 利用第 5 章非线性最小二乘对分段排队函数进行光滑凸化标定；
+  \item 固定当前全量 OD 客流分配，构造 $C^\infty$ 严格凸可分频率子问题（第 1 章）；
+  \item 使用第 7 章拉格朗日对偶分解（配第 3 章一维搜索与第 4 章阻尼牛顿）及增广拉格朗日（ALM）下的四类第 3/4 章算法求解全局最优并认证零对偶间隙；
+  \item 在双层闭环中采用 Fisk 流量平均 MSA 求解下层均衡，并通过分层热启动与两尺度投影 BFGS（利用第 1 章投影定理）在真实全量 OD 仿真器上精修，逃逸双层非凸局部极小。
+\end{enumerate}
+
+\subsection{具体求解步骤}
+
+\subsubsection{步骤 1：非线性最小二乘拥堵光滑化标定（第 5 章）}
+原仿真器中的过载因子 $q_{\text{raw}}(\rho)=\max(0,\rho-1)$ 在 $\rho=1$ 处一阶导数不连续，违背第 7 章 KKT 理论与第 4 章二阶方法的光滑性前提。本文同时采用两类在 $\rho>0$ 上严格递增且二阶可微的凸函数逼近拥堵延误：其一为交通工程经典的 BPR 幂函数 $\hat{y}_{\text{BPR}}(\rho;a,b)=a\rho^b$，用于拟合含预拥堵摩擦的综合延误样本 $y(\rho)=\max(0,\rho-1)+0.15\max(0,\rho-0.7)^2$；其二为固定宽度 $\tau=0.08$ 的平移 Softplus 铰链函数 $\hat{y}_{\text{SP}}(\rho;a,c)=a\tau\ln(1+\exp((\rho-c)/\tau))$，用于高精度光滑逼近纯分段铰链 $\max(0,\rho-1)$。
+
+记残差向量 $r(x)=\hat{y}(\rho;x)-y$、雅可比矩阵 $J_k=\nabla r(x^{(k)})^T$，最小化残量平方和 $f_{\text{LS}}(x)=\frac{1}{2}\|r(x)\|_2^2$。本文严格依照第 5 章课件实现两类求解器：
+\begin{itemize}
+  \item \textbf{阻尼 Gauss–Newton 法（算法 5.3.3）}：求解正规方程 $J_k^T J_k d_k = -J_k^T r_k$，并沿 $d_k$ 执行第 3 章 Armijo 回溯线搜索确定步长 $\alpha_k$；
+  \item \textbf{Levenberg–Marquardt 法（算法 5.4.2）}：求解阻尼方程 $(J_k^T J_k + \mu_k I)d_k = -J_k^T r_k$，依据实际下降量与二次模型预测下降量之比 $\rho_k = \text{Ared}_k/\text{Pred}_k$ 自适应调节阻尼系数 $\mu_k$（$\eta_1=0.25,\eta_2=0.75,\gamma_1=0.25,\gamma_2=2.0$），彻底避免雅可比病态奇异。
+\end{itemize}
+
+\subsubsection{步骤 2：固定客流严格凸频率子问题与凸多面集投影（第 1 章）}
+给定当前全量 OD 客流分配，可精确统计各线路 $l\in S$ 的有效候车暴露系数 $W_l^{\text{eff}}$（由始发候车权重 $0.5v_p$ 与换乘候车权重 $0.25v_p$ 累加）及乘车负荷 $V_l$。令光滑凸铰链 $\sigma_\tau(u)=\tau\ln(1+e^{u/\tau})$（满足 $\sigma_\tau>0$、$\sigma_\tau'\in(0,1)$、$\sigma_\tau''>0$），构造固定客流上层光滑目标：
+\begin{equation}\label{eq:convex-sub}
+  \Phi(f) = \sum_{l\in S}\phi_l(f_l), \quad
+  \phi_l(f_l) = \frac{60\alpha W_l^{\text{eff}}}{f_l}
+  + \frac{60\alpha V_l^{\text{eff}}}{f_l}\,\sigma_\tau\!\left(\frac{V_l}{C_{\text{train}}f_l}-1\right)
+  + w_q\beta C_{\text{train}}\,\sigma_{\tau_e}\!\left(\frac{V_l}{C_{\text{train}}}-f_l\right)
+  + \eta(f_l-f_l^0).
+\end{equation}
+记 $c_l=V_l/C_{\text{train}}$，对 $\phi_l(f_l)$ 求二阶导数可得：
+\begin{equation}\label{eq:hessian}
+  \phi_l''(f_l) = \frac{120\alpha W_l^{\text{eff}}}{f_l^3}
+  + 60\alpha V_l^{\text{eff}}\!\left(\frac{2\sigma_\tau}{f_l^3}+\frac{4c_l\sigma_\tau'}{f_l^4}+\frac{c_l^2\sigma_\tau''}{f_l^5}\right)
+  + w_q\beta C_{\text{train}}\sigma_{\tau_e}'' > 0, \qquad \forall f_l > 0.
+\end{equation}
+每一项均严格为正，故 $\nabla^2\Phi(f)=\operatorname{diag}(\phi_l''(f_l))\succ 0$！
+
+同时，针对后续投影梯度与投影 BFGS 所需的欧氏投影 $\Pi_X(y)=\arg\min_{f\in X}\frac{1}{2}\|f-y\|_2^2$，根据第 1 章\textbf{投影定理（定理 1.2.5）}与第 7 章 KKT 条件，其唯一解析解具有注水结构：
+\begin{equation}\label{eq:proj}
+  \big[\Pi_X(y)\big]_l = \operatorname{clip}\!\big(y_l - \nu^*,\, f_l^0,\, f_l^{\max}\big), \qquad \nu^*\ge 0,
+\end{equation}
+其中若无预算约束截断解满足 $\sum_l (\operatorname{clip}(y_l,f_l^0,f_l^{\max})-f_l^0)\le B$ 则 $\nu^*=0$，否则对单调函数 $\sum_l (\operatorname{clip}(y_l-\nu,f_l^0,f_l^{\max})-f_l^0)=B$ 二分求解 $\nu^*>0$，精度优于 $10^{-13}$。
+
+\subsubsection{步骤 3：拉格朗日对偶分解与 KKT 精确求解（第 7 章 + 第 3 章）}
+将式~\eqref{eq:convex-sub} 中唯一耦合各条线路的总加开班次约束 $\sum_{l\in S}(f_l-f_l^0)\le B$ 引入拉格朗日乘子 $\lambda\ge 0$，构造局部拉格朗日函数：
+\begin{equation}\label{eq:lagrangian}
+  L(f,\lambda) = \sum_{l\in S}\big[\phi_l(f_l)+\lambda(f_l-f_l^0)\big] - \lambda B, \qquad f_l \in [f_l^0, f_l^{\max}].
+\end{equation}
+对偶函数 $d(\lambda)=\min_{f_l\in[f_l^0,f_l^{\max}]} L(f,\lambda)$ 天然分解为 $m$ 个互不耦合的一维严格凸极小化子问题。内层单线求解同时实现了三种课内方法对比：（a）\textbf{第 3 章 0.618 黄金分割法}；（b）\textbf{第 3 章三点二次插值法}（带二分保护）；（c）\textbf{第 4 章保护一维阻尼牛顿法}（直接求解 $\phi_l'(f_l)+\lambda=0$）。外层由于总加开量 $S(\lambda)=\sum_{l\in S}(f_l^*(\lambda)-f_l^0)-B$ 关于 $\lambda$ 连续单调非增，只需判断 $\lambda=0$ 是否可行，否则通过单调二分在 40 步内将对偶乘子 $\lambda^*$ 收敛至机器精度，并显式恢复盒约束乘子 $\mu_l^-=\max(0,\phi_l'(f_l^*)+\lambda^*)$ 与 $\mu_l^+=\max(0,-(\phi_l'(f_l^*)+\lambda^*))$，现场检验四项 KKT 残差与强对偶间隙 $v(P)-v(D)$。
+
+\subsubsection{步骤 4：增广拉格朗日框架下的四类无约束数值算法对比（第 3、4 章）}
+为全面检验课程第 3、4 章各类迭代方法的收敛特性，将带约束凸规划通过增广拉格朗日函数（ALM）转化为一系列光滑无约束子问题：
+\begin{equation}\label{eq:alm}
+\begin{aligned}
+  \mathcal{L}_\rho(f;\lambda,\mu^-,\mu^+) &= \Phi(f)
+  + \frac{1}{2\rho}\Big([\lambda+\rho g_B(f)]_+^2-\lambda^2\Big) \\
+  &\quad + \frac{1}{2\rho}\sum_{l\in S}\Big([\mu_l^-+\rho(f_l^0-f_l)]_+^2-(\mu_l^-)^2 + [\mu_l^++\rho(f_l-f_l^{\max})]_+^2-(\mu_l^+)^2\Big),
+\end{aligned}
+\end{equation}
+在完全相同的初始点与停止准则下，独立实现并对比四类课内核心算法：
+\begin{itemize}
+  \item \textbf{最速下降法（Ch.4.1）}：$d_k=-g_k$，配套第 3 章强 Wolfe 线搜索；
+  \item \textbf{再开始 FR-CG 共轭梯度法（Ch.4.3 算法 4.3.10）}：$\beta_k=\|g_{k+1}\|^2/\|g_k\|^2$，配强 Wolfe 准则（$\sigma=0.3<0.5$ 保证下降性）与 $n$ 步周期 / Powell 正交性重启；
+  \item \textbf{BFGS 拟牛顿法（Ch.4.4 算法 4.4.2）}：维护正定逆海森近似 $H_{k+1}=(I-\rho_k s_k y_k^T)H_k(I-\rho_k y_k s_k^T)+\rho_k s_k s_k^T$（$\rho_k=1/(s_k^T y_k)$）并配强 Wolfe 线搜索；
+  \item \textbf{信赖域折线法 Dog-leg（Ch.3.7 算法 3.7.1）}：利用精确海森矩阵（配 L-M 正定修正）计算柯西点 $s_k^c$ 与牛顿点 $s_k^N$，在半径 $\Delta_k$ 内沿折线路径求解二次子问题并按比值 $r_k=\text{Ared}_k/\text{Pred}_k$ 更新 $\Delta_k$。
+\end{itemize}
+
+\subsubsection{步骤 5：Fisk SUE 流量平均 MSA 与分层双层投影 BFGS 精修}
+下层客流分配针对原版 \code{assignPassengers.m} 存在两大瓶颈进行了升级：（1）通过预计算边端点整数索引与站名映射表，将有效图构建移出 84-OD 内循环（\code{assignPassengersFast.m}），在保持与原版逐位等价（误差 0.00e+00）的前提下将单次全量 OD 评价提速约 5 倍，从而\textbf{彻底取消原版 8-OD 抽样截断}；（2）将拍脑袋的 3 轮固定阻尼升级为符合 Fisk (1980) 理论的\textbf{流量空间平均 MSA（Method of Successive Averages）}：$x^{(k)}=(1-1/k)x^{(k-1)}+(1/k)y^{(k)}$，以相对流量均衡间隙 $\|x^{(k)}-x^{(k-1)}\|_2/(1+\|x^{(k-1)}\|_2)\le 10^{-2}$ 为收敛判据。
+
+上层双层耦合求解采用两阶段策略：阶段一执行“全量 OD 客流分配 $\leftrightarrow$ 第 7 章拉格朗日对偶求解”交替迭代，并在扩展至 8 线与 18 线时利用嵌套可行域性质 $X_3\subset X_8\subset X_{18}$ 引入\textbf{分层子空间热启动}以规避单层固定客流代理引发的双层非凸陷阱；阶段二在真实全量 OD 仿真器 $J(f)$ 上执行\textbf{两尺度有限差分投影 BFGS + 第 3 章 Armijo 弧搜索}（前期采用较大差分步长 $1.4\text{ 班/小时}$ 感知路径切换带来的换乘超载阶跃缓解，后期切换 $0.35\text{ 班/小时}$ 进行连续精修），每一步均由式~\eqref{eq:proj} 投影保证严格可行。
+
+\subsection{最优性讨论与证明}
+遵循课程报告要求，从“固定客流上层凸子问题”与“完整双层耦合问题”两个层面给出严格最优性论证：
+
+\paragraph{命题 1（固定客流频率子问题的全局唯一最优性与强对偶性）}
+对于任意给定的客流负荷 $(W^{\text{eff}},V,V^{\text{eff}})$ 与应急预算 $B>0$，式~\eqref{eq:convex-sub} 在多面集 $X$ 上的最优化问题存在\textbf{唯一全局最优解} $f^*$，强对偶成立（$v(P)=v(D)$），且任意满足 KKT 条件的点 $(f^*,\lambda^*,\mu^{-*},\mu^{+*})$ 即为全局最优解。
+
+\paragraph{证明}
+（1）\textbf{可行域凸性与约束规范}：可行域 $X$ 由 $2m+1$ 个线性不等式围成，按第 1 章定义 1.2.1 为非空有界闭凸多面集；所有有效约束均为线性函数，故自动满足第 7 章线性函数约束规范（LFCQ）。又因 $B>0$ 且存在线路满足 $f_l^{\max}>f_l^0$，取内点 $\hat{f}_l = f_l^0 + \frac{1}{2}\min(f_l^{\max}-f_l^0, B/m)$ 严格满足全部不等式约束，故 \textbf{Slater 条件}成立。
+（2）\textbf{目标函数严格凸性}：由式~\eqref{eq:hessian} 可知，对任意 $f\in X$ 均有 $\nabla^2\Phi(f)=\operatorname{diag}(\phi_l''(f_l))\succ 0$，根据第 1 章定理 1.2.19，$\Phi(f)$ 为 $X$ 上的严格凸二阶连续可微函数。
+（3）\textbf{全局最优与强对偶}：由第 1 章定理 1.2.17（凸规划严格凸情形），局部最优解即为唯一全局最优解；由第 7 章 KKT 定理（定理 7.1.10）、强对偶定理（第 23 页）与鞍点定理（第 25 页），存在对偶乘子 $(\lambda^*,\mu^{-*},\mu^{+*})\ge 0$ 使 $(f^*,\lambda^*,\mu^{-*},\mu^{+*})$ 为拉格朗日函数鞍点，且原—对偶最优值完全相等 $v(P)=v(D)$。$\square$
+
+\paragraph{双层耦合问题 $J(f)$ 的最优性边界讨论}
+当引入下层最短路径切换与 Logit 换乘拥堵反馈后，复合目标 $J(f)$ 关于频率 $f$ 不再具有全局凸性，存在多个由不同绕行走廊主导的\textbf{局部极小吸引域}（呼应第 1 章第 14 页局部最优与全局最优之辨）。因此，本文不声称求得现实大系统的绝对全局最优解，而是给出清晰界定：固定客流子问题已由强对偶间隙（$<10^{-14}$）严格证明全局最优；完整双层耦合问题所得方案是在严格可行域 $X_m$ 上经分层多起点检验的高质量局部最优解，并在完全相同的仿真与预算口径下严格支配原版 3 线离散穷举解。
+
+\section{结果分析}
+
+\subsection{实验配置与加速等价性验证}
+全部实验在 MATLAB R2026b 环境中通过主入口脚本 \code{runCourseOptimizationSuite.m} 可复现执行（随机种子 20260610，18 条线路、84 对有效 OD、总客流 41,708 人次/小时）。正常运营时系统目标 5,168.5（系统平均损失 0.124 min/人，换乘超载 261.3 人/h）；2 号线“人民广场—南京东路”中断后，故障未优化基线（Fault Base）系统目标飙升至 99,562.7（系统平均损失 2.388 min/人，世纪大道换乘站客流达 6,479 人/h，超载 2,179.4 人/h）。启动校验确认，整数索引加速模块 \code{assignPassengersFast.m} 与原版 \code{assignPassengers.m} 的目标函数绝对误差为 \textbf{0.00e+00}，单次全量 OD 3 轮拥堵反馈评价仅需 0.300 s，确保后续全量 OD 对比完全公平可信。
+
+\subsection{实验 1（第 5 章）：非线性最小二乘拥堵函数标定对比}
+在负载率区间 $\rho\in[0.2,2.0]$ 上构造 37 个校准采样点，对比阻尼 Gauss–Newton（算法 5.3.3）与 Levenberg–Marquardt（算法 5.4.2）的拟合精度与收敛速度，结果见表~\ref{tab:exp1} 与图~\ref{fig:exp1}。
+
+\begin{table}[htbp]
+\centering
+\caption{第 5 章非线性最小二乘拥堵函数标定性能对比（$\|\nabla f_{\text{LS}}\|_2 \le 10^{-10}$）}\label{tab:exp1}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+拥堵模型与求解器 & 标定参数 & 迭代步数 $\downarrow$ & RMSE $\downarrow$ & 终态梯度范数 $\downarrow$ & 耗时 (ms) $\downarrow$ \\
+\midrule
+BPR：阻尼 Gauss–Newton & $a=0.142,\,b=3.25$ & 13 & 0.0563 & $\sci{3.14}{-11}$ & 27.00 \\
+BPR：Levenberg–Marquardt & $a=0.142,\,b=3.25$ & \best{12} & 0.0563 & $\sci{4.90}{-11}$ & \best{5.96} \\
+Softplus：阻尼 Gauss–Newton & $a=1.007,\,c=1.00$ & 13 & \best{0.0113} & $\sci{6.32}{-11}$ & 4.63 \\
+Softplus：Levenberg–Marquardt & $a=1.007,\,c=1.00$ & \best{11} & \best{0.0113} & $\sci{9.77}{-11}$ & \best{1.91} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.96\linewidth]{fig01_ch5_nlsq_calibration.png}
+  \caption{第 5 章非线性最小二乘光滑拥堵标定曲线（左）及 Gauss–Newton 与 Levenberg–Marquardt 收敛对比（右）}\label{fig:exp1}
+\end{figure}
+
+从图~\ref{fig:exp1} 与表~\ref{tab:exp1} 可见：（1）Softplus 铰链模型以极小误差（RMSE 0.0113）高精度贴合分段函数 $\max(0,\rho-1)$ 且全域 $C^\infty$ 严格凸，BPR 幂函数（$0.142\rho^{3.25}$）则平滑刻画了过载前的预拥堵增长趋势；（2）Levenberg–Marquardt 借助信赖域比值动态调节阻尼因子，在两类模型上均比阻尼 Gauss–Newton 少用 1--2 步且耗时缩短 \textbf{2.4--4.5 倍}，充分印证了第 5 章关于 L-M 法鲁棒性与高效性的理论结论。
+
+\subsection{实验 2（第 1、3、4、7 章）：七类课内求解器收敛性与全网扩展性基准}
+在 3 线（$\{2,8,10\}$）、8 线走廊网（$\{1,2,4,8,9,10,12,14\}$）与全网 18 线三种规模下，首先数值验算海森最小特征值依次为 1.776、1.776 与 0.838，均严格大于 0，直接证实第 1 章严格凸性。随后在相同 $B=20$ 约束下运行七类课内求解器，汇总指标见表~\ref{tab:exp2}，收敛轨迹与可扩展性见图~\ref{fig:exp2}。
+
+\begin{table}[htbp]
+\centering
+\caption{第 1、3、4、7 章七类课内优化算法在 8 线与 18 线规模上的精度与效率对比}\label{tab:exp2}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrr@{}}
+\toprule
+规模 & 课内优化算法 & 原始目标值 & 相对间隙/误差 $\downarrow$ & 最大频率偏差 $\downarrow$ & 迭代步数 & 耗时 (ms) $\downarrow$ & 影子价格 $\lambda^*$ \\
+\midrule
+8 线 & DualKKT\_Newton (Ch.7+4.2) & 70,808.95 & \second{$\sci{6.17}{-16}$} & \best{0} & \best{39} & \best{6.02} & 550.28 \\
+8 线 & DualKKT\_Golden (Ch.7+3.2) & 70,808.95 & $\sci{3.29}{-14}$ & $\sci{1.28}{-7}$ & 41 & 92.78 & 550.28 \\
+8 线 & DualKKT\_Quad3 (Ch.7+3.3) & 70,808.95 & $\sci{3.16}{-14}$ & $\sci{3.93}{-7}$ & 41 & 87.71 & 550.28 \\
+8 线 & ALM + Dog-leg (Ch.3.7) & 70,808.95 & \best{$\sci{2.06}{-16}$} & \second{$\sci{4.96}{-10}$} & 259 & \second{8.92} & 550.28 \\
+8 线 & ALM + BFGS (Ch.4.4) & 70,808.95 & $\sci{9.51}{-11}$ & $\sci{4.32}{-7}$ & 248 & 18.14 & 550.28 \\
+8 线 & ALM + FR-CG (Ch.4.3) & 70,808.95 & $\sci{2.06}{-16}$ & $\sci{1.07}{-6}$ & 540 & 131.70 & 550.28 \\
+8 线 & ALM + Steepest (Ch.4.1) & 70,808.95 & $\sci{2.06}{-16}$ & $\sci{7.54}{-7}$ & 1199 & 259.01 & 550.28 \\
+\midrule
+18 线 & DualKKT\_Newton (Ch.7+4.2) & 141,518.63 & \second{$\sci{3.91}{-15}$} & \best{0} & \best{41} & \second{11.51} & 707.25 \\
+18 线 & DualKKT\_Golden (Ch.7+3.2) & 141,518.63 & $\sci{9.01}{-14}$ & $\sci{1.18}{-7}$ & 41 & 202.11 & 707.25 \\
+18 线 & DualKKT\_Quad3 (Ch.7+3.3) & 141,518.63 & $\sci{8.97}{-14}$ & $\sci{5.04}{-7}$ & 41 & 187.29 & 707.25 \\
+18 线 & ALM + Dog-leg (Ch.3.7) & 141,518.63 & \best{$\sci{3.50}{-15}$} & \second{$\sci{1.16}{-10}$} & 54 & \best{5.05} & 707.25 \\
+18 线 & ALM + BFGS (Ch.4.4) & 141,518.63 & $\sci{5.97}{-13}$ & $\sci{1.19}{-6}$ & 453 & 30.08 & 707.25 \\
+18 线 & ALM + FR-CG (Ch.4.3) & 141,518.63 & $\sci{1.67}{-11}$ & $\sci{1.84}{-6}$ & 1403 & 587.09 & 707.25 \\
+18 线 & ALM + Steepest (Ch.4.1) & 141,518.63 & $\sci{2.13}{-8}$ & $\sci{7.51}{-3}$ & 1972 & 659.00 & 707.51 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.98\linewidth]{fig02_ch347_solver_convergence.png}
+  \caption{第 3、4、7 章课内求解器在 8 线子问题上的梯度范数衰减（左）、目标误差收敛（中）与 3/8/18 线耗时扩展性（右）}\label{fig:exp2}
+\end{figure}
+
+表~\ref{tab:exp2} 与图~\ref{fig:exp2} 呈现出高度契合教材理论的三项结论：
+\begin{enumerate}
+  \item \textbf{全局唯一最优与强对偶认证}：七种原理迥异的算法在 8 线和 18 线上均收敛到完全一致的目标值（70,808.95 与 141,518.63）与影子价格（550.28 与 707.25），其中 \code{DualKKT\_Newton} 相对对偶间隙达 $\sci{6.17}{-16}\sim\sci{3.91}{-15}$、KKT 平稳性与原始违约度均为 0；
+  \item \textbf{教科书级收敛速率分层}：在图~\ref{fig:exp2} 左、中两图中，信赖域折线法凭借精确二阶信息呈现典型二次收敛，仅 7 步即降至 $10^{-14}$；再开始 FR-CG 与 BFGS 展现超线性加速（23--29 步收敛）；最速下降法受多线负荷异质性导致条件数偏大影响呈缓慢线性锯齿收敛，18 线端到端耗时高达 659 ms（是 Dog-leg 的 130 倍）；
+  \item \textbf{彻底打破维数灾难}：面对 18 条全网线路，离散穷举需评估超 $10^{14}$ 个组合而彻底失效，而第 7 章拉格朗日对偶分解仅需 11.51 ms、信赖域 Dog-leg 仅需 5.05 ms，呈近似线性 $O(m)$ 扩展性。
+\end{enumerate}
+
+\subsection{实验 3（主线双层对比）：全面超越穷举、自动发现 14 号线与类 Braess 陷阱逃逸}
+在\textbf{完全相同的 20 班/小时应急预算}及\textbf{原版全量 84-OD 拥堵反馈仿真器}评价口径下，将所提双层方法（CourseOpt 3L / 8L / 18L）与故障未优化、原版 3 线 8-OD 穷举、3 线全量 OD 穷举同台对比，结果见表~\ref{tab:exp3} 与图~\ref{fig:exp3}、图~\ref{fig:exp4}。
+
+\begin{table}[htbp]
+\centering
+\caption{主线 2 号线短区间中断场景下各方案在真实全量 OD 仿真器上的表现对比（$B\le 20$ 班/小时）}\label{tab:exp3}
+\renewcommand{\arraystretch}{1.24}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+调度方案 & 总目标 $J$ $\downarrow$ & 系统平均损失 $\downarrow$ & 换乘超载 (人/h) $\downarrow$ & 实际加开 (班/h) & 仿真评价次数 & 耗时 (s) \\
+\midrule
+故障未优化（Fault Base） & 99,562.7 & 2.388 & 2,179.4 & 0.00 & 1 & — \\
+原版 3 线穷举（8-OD 抽样） & 77,663.4 & 1.839 & 408.2 & 19.52 & 81 & 11.20 \\
+诊断对照：3 线全量 OD 穷举 & 77,663.4 & 1.839 & 408.2 & 19.52 & 81 & 18.01 \\
+CourseOpt 3L（同 3 线连续） & 77,313.9 & 1.830 & 415.0 & 20.00 & \best{51} & 12.84 \\
+CourseOpt 8L（8 线走廊网） & \second{76,648.7} & \second{1.814} & \second{382.4} & 20.00 & 75 & 17.67 \\
+CourseOpt 18L（全网 18 线） & \best{76,646.2} & \best{1.814} & \best{382.2} & 20.00 & 96 & 20.28 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.98\linewidth]{fig03_bilevel_mainline_comparison.png}
+  \caption{主线短区间故障下各方案在真实全量 OD 仿真器上的总目标、系统平均损失与换乘超载对比}\label{fig:exp3}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.96\linewidth]{fig04_network_frequency_allocation.png}
+  \caption{应急运力在不同线路上的最优分配（左）与优化前后发车间隔对比（右）：自动发掘 14 号线平行分流走廊}\label{fig:exp4}
+\end{figure}
+
+本组实验揭示了三项极具工程洞察力与优化理论价值的发现：
+\begin{enumerate}
+  \item \textbf{连续频率消除离散网格损失}：在完全相同的 $\{2,8,10\}$ 三线范围内，CourseOpt 3L 充分利用 20 班/小时预算并突破 $0.5\text{ min}$ 步长束缚（2 号线 $1.86\text{ min}$、8 号线 $4.11\text{ min}$、10 号线 $3.52\text{ min}$），仅用 51 次评价（少于穷举 81 次）即将总目标从 77,663.4 降至 77,313.9；
+  \item \textbf{全网连续优化自动发掘 14 号线过江平行分流走廊}：由图~\ref{fig:exp4} 可见，当搜索域扩展至 8 线及全网 18 线后，优化器无需人工指定备选线路，自动将约 4.95 班/小时 应急运力配置给 \textbf{14 号线}（发车间隔由 $5.5\text{ min}$ 大幅压缩至 $3.78\text{ min}$），并协同 2 号线（$3.5\to 1.97\text{ min}$）与 10 号线（$4.5\to 3.98\text{ min}$）。这与上海地铁真实线网地理高度吻合——14 号线沿“静安寺—大世界—豫园—陆家嘴”走向，正是为缓解 2 号线中心越江段压力而建的平行干线！借助 14 号线分流，CourseOpt 18L 较故障基线降低总目标 \textbf{23.0\%}、削减世纪大道换乘超载 \textbf{82.5\%}（由 2,179.4 降至 382.2 人/h，同时将南京东路换乘负荷从原版穷举的 3,268 压降至 3,002 人/h），在零新增预算前提下较原版穷举再净降目标 \textbf{1,017.2}；
+  \item \textbf{双层非凸“类 Braess 换乘陷阱”与逃逸机制}：实验中我们意外发现，若 8 线/18 线仅采用单层固定客流的第 7 章对偶解作为终点，求解器会因 9 号线初始负荷偏高（10,741 人/h）而将大量运力投入 9 号线（$4.0\to 3.17\text{ min}$），反而吸引更多跨江绕行客流涌向 2/9 号线共用枢纽世纪大道，使系统被困于换乘超载高达 2,159 人/h、总目标 88,689.2 的劣质局部极小（类 Braess 悖论）。引入分层子空间热启动与两尺度投影 BFGS 后，算法成功跨越路径切换阈值，一举跳出陷阱并收敛至 76,648.7（净降 12,040.5）。
+\end{enumerate}
+
+\subsection{实验 4：Fisk 随机用户均衡收敛与 \texorpdfstring{$1.35\times$}{1.35x} 客流激增压力测试}
+验证下层流量平均 MSA 均衡特性与极端过载工况的鲁棒性，结果见表~\ref{tab:exp4} 与图~\ref{fig:exp5}。
+
+\begin{table}[htbp]
+\centering
+\caption{$1.35\times$ 客流激增压力测试对比（同时触发线路过载与换乘站过载，$B\le 20$ 班/小时）}\label{tab:exp4}
+\renewcommand{\arraystretch}{1.24}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+激增工况方案 & 总目标 $J$ $\downarrow$ & 系统平均损失 $\downarrow$ & 线路超载 (人/h) $\downarrow$ & 换乘超载 (人/h) $\downarrow$ & 额外加开 \\
+\midrule
+激增故障基线（$1.35\times$） & 243,028.6 & 4.317 & 3,693.0 & 4,439.8 & 0.00 \\
+原版 3 线穷举（8-OD 抽样） & 115,761.6 & 2.039 & \best{0.0} & 2,229.2 & 19.52 \\
+CourseOpt 3L（3 线连续） & \second{115,195.5} & \second{2.029} & \best{0.0} & \second{2,216.7} & 20.00 \\
+CourseOpt 8L（8 线走廊网） & \best{115,147.7} & \best{2.028} & \best{0.0} & \best{2,214.7} & 20.00 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.96\linewidth]{fig05_sue_and_peak_surge.png}
+  \caption{Fisk (1980) 流量平均 MSA 拥堵均衡收敛曲线（左）及 $1.35\times$ 客流激增压力测试结果（右）}\label{fig:exp5}
+\end{figure}
+
+由图~\ref{fig:exp5} 左图可知，在流量空间引入步长 $\alpha_k=1/k$ 的 Fisk MSA 后，故障未优化网络经 8 步稳定收敛至相对间隙 $\sci{8.06}{-3}<10^{-2}$；经 CourseOpt 8L 优化后的网络拥堵大幅缓解，仅 \textbf{3 步} 即达到 $\sci{4.72}{-5}$ 极高精度均衡。右图与表~\ref{tab:exp4} 显示，当全网客流激增 $1.35\times$（56,306 人/h）同时触发线路超载（3,693 人/h）与换乘超载（4,440 人/h）时，CourseOpt 8L 将线路超载彻底清零、换乘超载腰斩 50.1\%、总目标锐减 \textbf{52.6\%}，且持续优于原版穷举。
+
+\subsection{实验 5（第 7 章）：拉格朗日影子价格 \texorpdfstring{$\lambda^*(B)$}{lambda*(B)} 与预算 Pareto 前沿}
+将应急加开预算 $B$ 从 5 班/小时等步扫描至 35 班/小时，记录 3 线与 8 线网络的最优拉格朗日乘子 $\lambda^*(B)$、强对偶间隙与真实双层 Pareto 前沿，结果见表~\ref{tab:exp5} 与图~\ref{fig:exp6}。
+
+\begin{table}[htbp]
+\centering
+\caption{不同应急加开预算 $B$ 下的第 7 章影子价格 $\lambda^*(B)$、对偶间隙与双层 Pareto 前沿}\label{tab:exp5}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{3.5pt}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrr@{}}
+\toprule
+预算 $B$ & $\lambda^*_{3\text{L}}$ & $\lambda^*_{8\text{L}}$ & 8 线对偶间隙 & 3 线平均损失 & 8 线平均损失 & 3 线总目标 & 8 线总目标 \\
+\midrule
+5 & 822.48 & 925.01 & $\sci{1.79}{-16}$ & 2.287 & 2.287 & 95,616.5 & 95,616.5 \\
+10 & 529.20 & 741.45 & $\sci{1.58}{-14}$ & 2.224 & \best{2.212} & 93,244.2 & \best{92,727.7} \\
+15 & 398.21 & 635.63 & $\sci{7.89}{-16}$ & 2.179 & \best{2.146} & 91,621.0 & \best{90,229.6} \\
+20 & 313.77 & 550.28 & $\sci{6.17}{-16}$ & 1.830 & \best{1.815} & 77,319.5 & \best{76,682.4} \\
+25 & 254.72 & 484.57 & $\sci{3.09}{-14}$ & 1.799 & \best{1.785} & 76,254.7 & \best{75,672.8} \\
+30 & 212.66 & 438.40 & $\sci{6.62}{-16}$ & 1.771 & \best{1.754} & 75,354.7 & \best{74,619.5} \\
+35 & 149.33 & 397.99 & $\sci{1.14}{-16}$ & 1.747 & \best{1.714} & 74,586.9 & \best{73,204.9} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.96\linewidth]{fig06_dual_shadow_price_pareto.png}
+  \caption{第 7 章拉格朗日影子价格 $\lambda^*(B)$ 递减曲线与强对偶间隙（左）及 3 线 vs 8 线真实 Pareto 前沿（右）}\label{fig:exp6}
+\end{figure}
+
+从图~\ref{fig:exp6} 与表~\ref{tab:exp5} 可提取两条极具指导意义的运营决策规律：
+\begin{itemize}
+  \item \textbf{应急运力的边际效益递减与影子价格定量定价}：随着 $B$ 从 5 增至 35 班/小时，8 线影子价格 $\lambda^*(B)$ 由 925.01 严格单调下降至 397.99（对应凸规划最优值函数关于右端项 $B$ 的凸性），说明紧缺预算下首增 1 班应急列车的减损价值超过单位调度成本 $\eta=50$ 的 18 倍，且全区间强对偶间隙维持在 $10^{-16}\sim 10^{-14}$；
+  \item \textbf{关键预算阈值 $B=20$ 与 8 线严格 Pareto 支配}：右图清晰呈现 $B=15\to 20$ 处的性能跃迁（恰好跨过疏解世纪大道换乘拥堵所需的最小加开阈值）；在所有 $B\ge 10$ 预算点上，8 线走廊优化曲线始终位于 3 线下方，至 $B=35$ 时额外节省总目标 1,382。
+\end{itemize}
+
+\subsection{交互式上海地铁应急调度可视化前端}
+为直观展示全网 18 条线路的故障影响、换乘热力与课内算法求解机理，项目剔除了原有参考前端中与本课题无关的日语站名与乘车记录冗余，基于 Ramer–Douglas–Peucker 折线抽稀将 18 线上海地铁矢量拓扑压缩至不足 150 KB，开发了零外部依赖、支持深/浅双主题切换与 GitHub Pages 部署的交互式前端（\code{docs/index.html}）。界面支持：（1）在 18 线上海地铁交互地图上实时切换各优化方案，高亮脉冲展示 2 号线中断区间、14/2/10 号线加密走廊及世纪大道/南京东路/陆家嘴换乘站负荷热力环；（2）内置浏览器端实时运行的第 7 章拉格朗日对偶 KKT 求解器，拖动预算滑块 $B\in[5,35]$ 即可毫秒级联动刷新全网最优频率、影子价格 $\lambda^*(B)$ 与地图高亮；（3）交互查看第 3/4/5 章真实 MATLAB 收敛曲线与 9 号线“类 Braess 陷阱”机理对照。
+
+\section{项目总结}
+
+\subsection{项目进行中遇到的主要困难与解决方案}
+\begin{enumerate}
+  \item \textbf{离散发车间隔导致约束非凸与组合爆炸}：原版 3 线穷举无法扩展至全网。通过引入频率变量 $f_l=60/h_l$ 实现可行域多面集凸化，结合第 7 章拉格朗日对偶分解将 18 线求解耗时压缩至 11.5 ms；
+  \item \textbf{分段排队函数不可微破坏一阶/二阶光滑假设}：运用第 5 章阻尼 Gauss–Newton 与 Levenberg–Marquardt 标定 $C^\infty$ 光滑凸 BPR 与 Softplus 函数，既保证高精度拟合又满足 KKT 与信赖域二阶光滑要求；
+  \item \textbf{全量 OD 仿真速度慢迫使原版采用 8-OD 抽样}：剖析定位出原版 \code{assignPassengers.m} 在 84-OD 循环内重复构建全网图的瓶颈，编写预计算整数索引加速版 \code{assignPassengersFast.m}（0 误差提速 5 倍），实现全量 OD 无失真双层优化；
+  \item \textbf{固定客流单层优化陷入 9 号线“类 Braess 换乘陷阱”}：发现在扩展至 8/18 线后单层对偶解误将运力倾注于 9 号线导致世纪大道持续过载（88,689）；通过分层子空间热启动（$3\to 8\to 18$ 线）与两尺度投影 BFGS 成功跳出局部极小（降至 76,646），并自动发掘 14 号线真实平行越江走廊；
+  \item \textbf{固定阻尼反馈缺乏均衡收敛保证}：替换为符合 Fisk (1980) 理论的流量空间平均 MSA，3--8 步即可满足明确相对间隙收敛判据。
+\end{enumerate}
+
+\subsection{结果小结与后续展望}
+本项目成功构建了融合《最优化方法》第 1、3、4、5、7 章完整理论体系的上海地铁突发中断双层发车频率优化框架，实现了算法理论证明、七类课内求解器数值对比、全量 OD 性能超越原版穷举以及交互式路网可视化的全链路落地。
+
+客观审视当前模型的边界，未来可从四个方向进一步深化：（1）接入上海地铁真实 AFC 刷卡客流与分时段断面数据校准 OD 矩阵与 Logit 灵敏度 $\theta$；（2）将单小时稳态排队扩展为多时段动态滚动作业模型，纳入小交路折返、车底周转与乘务班次等整数运行图约束\upcite{6,7}；（3）将公交接驳路径与站点限流纳入统一双层框架，研究轨道—地面公交联合应急调度\upcite{8,9}；（4）考虑中断持续时间不确定性与列车牵引再生能耗，进一步拓展至随机/鲁棒多目标优化\upcite{10,11}。
+
+\section*{参考文献}
+\addcontentsline{toc}{section}{参考文献}
+\begin{ReportReferences}
+  \item 孙文瑜, 徐成贤, 朱德通. 最优化方法[M]. 北京: 高等教育出版社, 2010.
+  \item Constantin I, Florian M. Optimizing frequencies in a transit network: A nonlinear bi-level programming approach[J]. \emph{International Transactions in Operational Research}, 1995, 2(2): 149--164.
+  \item Spiess H, Florian M. Optimal strategies: A new assignment model for transit networks[J]. \emph{Transportation Research Part B: Methodological}, 1989, 23(2): 83--102.
+  \item Fisk C. Some developments in equilibrium traffic assignment[J]. \emph{Transportation Research Part B: Methodological}, 1980, 14(3): 243--255.
+  \item Cepeda M, Cominetti R, Florian M. A frequency-based assignment model for congested transit networks with strict capacity constraints: Characterization and computation of equilibria[J]. \emph{Transportation Research Part B: Methodological}, 2006, 40(6): 437--459.
+  \item Cacchiani V, Huisman D, Kidd M, Kroon L G, Toth P, Veelenturf L P, Wagenaar J C. An overview of recovery models and algorithms for real-time railway rescheduling[J]. \emph{Transportation Research Part B: Methodological}, 2014, 63: 15--37.
+  \item Cadarso L, Mar\'in \'A, Mar\'oti G. Recovery of disruptions in rapid transit networks[J]. \emph{Transportation Research Part E: Logistics and Transportation Review}, 2013, 53: 15--33.
+  \item Gao Y, Kroon L, Schmidt M, Yang L. Rescheduling a metro line in an over-crowded situation after disruptions[J]. \emph{Transportation Research Part B: Methodological}, 2016, 93(Part A): 425--449.
+  \item Jin J G, Tang L C, Sun L, Lee D-H. Enhancing metro network resilience via localized integration with bus services[J]. \emph{Transportation Research Part E: Logistics and Transportation Review}, 2014, 63: 17--30.
+  \item Yin J, Tang T, Yang L, Gao Z, Ran B. Energy-efficient metro train rescheduling with uncertain time-variant passenger demands: An approximate dynamic programming approach[J]. \emph{Transportation Research Part B: Methodological}, 2016, 91: 178--210.
+  \item Corman F, D'Ariano A, Pacciarelli D, Pranzo M. Bi-objective conflict detection and resolution in railway traffic management[J]. \emph{Transportation Research Part C: Emerging Technologies}, 2012, 20(1): 79--94.
+  \item Daganzo C F, Sheffi Y. On stochastic models of traffic assignment[J]. \emph{Transportation Science}, 1977, 11(3): 253--274.
+  \item 孙腾飞. 考虑换乘客流的地铁最大同步换乘问题研究[D]. 武汉: 华中科技大学, 2018.
+\end{ReportReferences}
+
+\clearpage
+\appendix
+\section{MATLAB 课内优化模块与代码清单}
+为保证与前期原型严格隔离并支持一键复现，所有升级模块均存放于仓库分支 \code{feat/course-opt-upgrade} 的 \code{course\_opt/} 目录与主入口 \code{runCourseOptimizationSuite.m} 中，原有基线脚本零改动。核心文件清单见表~\ref{tab:files}。
+
+\begin{table}[htbp]
+\centering
+\caption{新增课内最优化算法模块与对应课程章节清单}\label{tab:files}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+文件名 & 对应课程章节 & 核心功能说明 \\
+\midrule
+\code{runCourseOptimizationSuite.m} & 全文主控 & 依次运行实验 1--5、校验零误差、输出 CSV/MAT 与 6 张高清图 \\
+\code{course\_opt/fitSmoothCongestionCh5.m} & 第 5 章 & 阻尼 Gauss–Newton 与 Levenberg–Marquardt 标定 BPR/Softplus \\
+\code{course\_opt/buildConvexSubproblem.m} & 第 1 章 & 频率变量凸重构、解析梯度/海森与严格凸性自动验算 \\
+\code{course\_opt/projectOntoResourcePolytope.m} & 第 1、7 章 & 基于投影定理与 KKT 注水法的凸多面集精确欧氏投影 \\
+\code{course\_opt/lineSearchCh3.m} & 第 3 章 & 0.618 法、三点二次插值、Armijo 与强 Wolfe 非精确线搜索 \\
+\code{course\_opt/solveLagrangianDualKKT.m} & 第 7 章 & 拉格朗日对偶分解、三类内层求解器、KKT 残差与强对偶认证 \\
+\code{course\_opt/solveCourseBenchmarkCh4.m} & 第 3、4 章 & ALM 框架下最速下降、再开始 FR-CG、BFGS 与信赖域 Dog-leg \\
+\code{course\_opt/prepareFastNet.m} & 仿真加速 & 预计算整数边端点与站名映射表，消除重复建图开销 \\
+\code{course\_opt/assignPassengersFast.m} & 仿真加速 & 与原版逐位等价（误差 0）的全量 OD 5 倍加速客流分配 \\
+\code{course\_opt/assignPassengersSUE.m} & 下层均衡 & Fisk (1980) 流量空间平均 MSA 随机用户均衡与间隙监控 \\
+\code{course\_opt/optimizeBiLevelCourse.m} & 双层精修 & 对偶热启动 + 分层子空间扩展 + 两尺度有限差分投影 BFGS \\
+\code{course\_opt/plotCourseOptFigures.m} & 结果出图 & 自动绘制全部 6 张高分辨率论文图表 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{关键课内算法核心代码摘录}
+\subsection*{B.1 第 7 章拉格朗日对偶分解与保护一维牛顿内层核心（\code{solveLagrangianDualKKT.m}）}
+{\small\ttfamily
+\begin{verbatim}
+for k = 1:90
+    lamMid = 0.5 * (lamLo + lamHi);
+    [fMid, dMid, eMid] = solveDecomposedGivenLam(prob, lamMid, innerMethod);
+    viol = sum(fMid - f0) - B;
+    if abs(viol) <= 1e-11 || (lamHi - lamLo) <= 1e-12 * (1 + lamMid)
+        break;
+    elseif viol > 0
+        lamLo = lamMid;   % budget exceeded -> raise shadow price
+    else
+        lamHi = lamMid;   % budget slack -> lower shadow price
+    end
+end
+% Recover box multipliers & verify KKT stationarity / strong duality gap
+[~, gradStar, HStar] = prob.evalObj(fStar);
+gEff = gradStar + lamStar;
+muLower = max(0, gEff);  muUpper = max(0, -gEff);
+dualityGap = pStar - dStar;
+\end{verbatim}
+}
+
+\subsection*{B.2 第 1 章凸多面集精确欧氏投影（\code{projectOntoResourcePolytope.m}）}
+{\small\ttfamily
+\begin{verbatim}
+fUnconstrained = min(fMax, max(f0, y));
+if sum(fUnconstrained - f0) <= B + 1e-12
+    fProj = fUnconstrained; lam = 0.0; return;
+end
+lo = 0.0; hi = max(0.0, max(y - f0)) + 1.0;
+while sum(min(fMax, max(f0, y - hi)) - f0) > B, hi = 2.0 * hi; end
+for k = 1:80
+    mid = 0.5 * (lo + hi);
+    excess = sum(min(fMax, max(f0, y - mid)) - f0) - B;
+    if abs(excess) <= 1e-13, break;
+    elseif excess > 0, lo = mid; else, hi = mid; end
+end
+fProj = min(fMax, max(f0, y - 0.5 * (lo + hi)));
+\end{verbatim}
+}
