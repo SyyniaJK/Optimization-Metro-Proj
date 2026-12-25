@@ -1,118 +1,32 @@
-# 上海地铁短区间故障下的发车间隔优化
+# 面向上海地铁短区间突发中断的双层发车频率优化
 
-本项目是一个 MATLAB 运筹与优化课程实验。当前论文主线为：
+本项目为上海大学《最优化方法》综合性课程研究项目，围绕上海地铁 2 号线“人民广场—南京东路”早高峰短区间双向中断场景，构建了一套融合**频率凸重构（第 1 章）、非线性最小二乘光滑标定（第 5 章）、线搜索与信赖域/拟牛顿法（第 3、4 章）、拉格朗日对偶分解与 KKT 认证（第 7 章）以及 Fisk 随机用户均衡（SUE）与分层投影 BFGS 双层精修**的全网 18 线应急调度优化框架。
 
-```text
-短区间故障 -> 换乘拥堵上升 -> 在资源约束下优化发车间隔 -> 系统损失和换乘超载下降
-```
+## 核心目录结构（已精简）
 
-默认 `main.m` 只运行主线实验和主线敏感性分析。公交接驳、车站关闭、鲁棒性等扩展分析保留在代码中，但默认跳过；如需运行，可在 `main.m` 中设置：
+- `runCourseOptimizationSuite.m`：主线实验一键复现入口（实验 1–5：光滑标定、七类求解器基准、全量 84-OD 双层对比、Fisk SUE 与 1.35× 客流激增压力测试、影子价格与 Pareto 前沿）。
+- `course_opt/`：课程核心最优化算法模块与扩展实验：
+  - `fitSmoothCongestionCh5.m`：阻尼 Gauss–Newton 与 Levenberg–Marquardt 光滑拥堵标定
+  - `buildConvexSubproblem.m` / `projectOntoResourcePolytope.m`：频率空间凸重构与闭式注水欧氏投影
+  - `lineSearchCh3.m` / `solveLagrangianDualKKT.m` / `solveCourseBenchmarkCh4.m`：一维/非精确线搜索、拉格朗日对偶分解、ALM + SD / FR-CG / BFGS / Dog-leg 基准
+  - `prepareFastNet.m` / `assignPassengersFast.m` / `assignPassengersSUE.m` / `optimizeBiLevelCourse.m`：无损加速全量 84-OD 评价器、Fisk MSA 均衡与分层子空间投影 BFGS 双层精修
+  - `runSensitivityAndRobustness.m`：全量 84-OD 多维参数灵敏度（$\eta, h_{\min}, \theta$）与 30 组蒙特卡洛客流波动鲁棒性检验
+  - `plot_paper_extra_figures.py`：生成 300 DPI 出版级上海地铁实景效果对比图、灵敏度图与鲁棒性图
+- `report/`：LaTeX 课程论文源码与终版 PDF（[report/main.pdf](report/main.pdf)，双击 `report/build.cmd` 可一键重编译）。
+- `docs/`：零外部依赖的上海地铁 18 线交互式应急调度与 Ch.7 对偶实时演示前端（直接浏览器打开 `docs/index.html` 即可演示）。
+- `legacy_archive/`：历史早期离散穷举原型与未进入主线的支线扩展脚本归档（不干扰主线复现）。
+
+## 快速复现
+
+在 MATLAB 中执行主线与灵敏度/鲁棒性全套实验：
 
 ```matlab
-params.runExtendedAnalyses = true;
+runCourseOptimizationSuite
+run('course_opt/runSensitivityAndRobustness.m')
 ```
 
-## 运行方式
+在命令行重新生成论文出版级地图、灵敏度与鲁棒性插图：
 
-在 MATLAB 中打开本目录，执行：
-
-```matlab
-main
+```bash
+python course_opt/plot_paper_extra_figures.py
 ```
-
-输出目录：
-
-- `output/mainline/`：正文主线图，推荐放进报告。
-- `output/extensions/`：扩展实验图，默认不重新生成全部扩展分析。
-- `output/diagnostics/`：连通性诊断和辅助图。
-
-## 当前主线模型
-
-决策变量是受影响线路的发车间隔 `h_l`。当前主线优化线路为 2、8、10 号线。
-
-候选发车间隔：
-
-```text
-h_l = 1.5, 2.0, 2.5, ..., h_l^0
-```
-
-其中 `h_l^0` 是正常发车间隔，步长为 `0.5 min`。
-
-调度成本不再使用“发车间隔差值”，而是使用额外发车频率：
-
-```text
-f_l = 60 / h_l
-extraTrips_l = max(0, f_l - f_l^0)
-dispatchCost = eta * sum(extraTrips_l)
-```
-
-默认约束：
-
-```text
-minSafeHeadway = 1.5 min
-maxExtraTripsPerHour = 20
-eta = 50
-```
-
-也就是：最小安全发车间隔不低于 1.5 分钟，总加开班次不超过 20 班/小时。
-
-## 当前主线结果
-
-短区间故障未优化：
-
-```text
-systemAvgLoss = 2.39
-transferExcess = 2179
-```
-
-发车间隔优化后：
-
-```text
-systemAvgLoss = 1.84
-transferExcess = 408
-totalExtraTrips = 19.52 trains/hour
-dispatchCost = 976.2
-```
-
-优化方案：
-
-```text
-2号线：3.5 min -> 2.0 min
-8号线：4.5 min -> 4.5 min
-10号线：4.5 min -> 3.0 min
-```
-
-解释：在 20 班/小时的应急资源上限下，模型没有把所有线路都压到最小间隔，而是优先加密 2 号线和 10 号线。
-
-## 推荐正文图表
-
-- `mainline_01_fault_impact.png`：正常 vs 故障，说明故障造成系统损失和换乘超载上升。
-- `mainline_02_optimization_effect.png`：故障未优化 vs 发车优化，展示优化效果。
-- `mainline_03_headway_changes.png`：最优发车间隔和额外发车次数。
-- `mainline_04_transfer_relief.png`：关键换乘站客流和超载缓解。
-- `mainline_05_candidate_objectives.png`：候选方案目标函数。
-- `mainline_06_pareto_tradeoff.png`：额外班次与系统损失的权衡。
-- `mainline_07_feedback_effect.png`：拥堵反馈机制影响。
-- `mainline_09_eta_sensitivity.png`：调度成本权重敏感性。
-- `mainline_10_resource_budget_sensitivity.png`：应急资源上限敏感性。
-- `mainline_11_min_headway_sensitivity.png`：最小安全发车间隔敏感性。
-
-## 主线敏感性结论
-
-- 当 `eta = 20, 50, 100` 时，最优方案仍倾向于使用接近 20 班/小时的加开资源，系统损失约为 `1.75`。
-- 当 `eta = 200` 时，模型明显更保守，额外发车降至约 `6.86` 班/小时，系统损失上升到约 `2.33`。
-- 当资源上限从 `10` 提高到 `25` 班/小时时，系统损失整体下降。
-- 最小安全间隔从 `2.5` 放宽到 `1.5` 后，可行空间扩大，但资源上限仍会限制最终加密程度。
-
-## 最优性说明
-
-
-```text
-本文在 0.5 分钟离散精度、最小安全发车间隔和总加开班次资源约束下，
-对候选发车方案进行完全枚举，因此所得方案是该候选集合内的最优解。
-```
-
-完整地铁调度若加入真实运行图、车辆周转、司机排班和离散路径选择，会成为更复杂的大规模优化问题。
-
-## 展示前端
-可参考"\TruePrj\Metro"但是要自行适配本项目剔除无用的东西，并改善性能。

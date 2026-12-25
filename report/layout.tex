@@ -8,6 +8,13 @@
 \definecolor{runner}{HTML}{155CAD}
 \definecolor{lineblue}{HTML}{357DCD}
 \definecolor{linepink}{HTML}{DD568B}
+\definecolor{softbg}{HTML}{F4F7FB}
+\definecolor{softred}{HTML}{FDF2F4}
+\definecolor{softteal}{HTML}{EEF7F5}
+\definecolor{tealink}{HTML}{0E6B63}
+\definecolor{amberink}{HTML}{B45309}
+\definecolor{softamber}{HTML}{FEF8EC}
+
 \newcommand{\best}[1]{\textcolor{winner}{\textbf{#1}}}
 \newcommand{\second}[1]{\textcolor{runner}{\textbf{#1}}}
 \newcommand{\sci}[2]{\ensuremath{#1\!\times\!10^{#2}}}
@@ -22,8 +29,40 @@
 \setlength{\intextsep}{9pt plus 1pt minus 1pt}
 \setlength{\abovecaptionskip}{4pt}
 \setlength{\belowcaptionskip}{3pt}
+% 适度放宽行间公式上下间距与多行对齐公式内部行距，提升数学阅读舒适度
+\setlength{\jot}{6.5pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{10pt plus 2.5pt minus 2pt}%
+  \setlength{\belowdisplayskip}{10pt plus 2.5pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{7pt plus 2pt minus 1.5pt}%
+  \setlength{\belowdisplayshortskip}{7pt plus 2pt minus 1.5pt}%
+}
 \pagestyle{fancy}\fancyhf{}\setlength{\headheight}{15pt}
 \fancyhead[L]{\small\color{ink}\CourseName}
 \fancyhead[R]{\small\color{ink}\ifdefempty{\ShortTitle}{\ReportType}{\ShortTitle}}
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{.3pt}
+
+% 学术定理、命题、假设、注记与证明环境
+\newtheoremstyle{shuthm}
+  {6pt}{6pt}{\normalfont}{2\ccwd}{\heiti\color{navy}}{}{0.6em}
+  {\thmname{#1}\thmnumber{ #2}\thmnote{（#3）}}
+\theoremstyle{shuthm}
+\newtheorem{assumption}{假设}[section]
+\newtheorem{theorem}{定理}[section]
+\newtheorem{proposition}{命题}[section]
+\newtheorem{corollary}{推论}[section]
+\newtheorem{remark}{注记}[section]
+\renewcommand\theassumption{\arabic{section}.\arabic{assumption}}
+\renewcommand\thetheorem{\arabic{section}.\arabic{theorem}}
+\renewcommand\theproposition{\arabic{section}.\arabic{proposition}}
+\renewcommand\thecorollary{\arabic{section}.\arabic{corollary}}
+\renewcommand\theremark{\arabic{section}.\arabic{remark}}
+\renewcommand{\proofname}{\normalfont\heiti\color{ink}证明}
+
+% 标准算法伪代码框中文化配置
+\floatname{algorithm}{算法}
+\renewcommand{\algorithmicrequire}{\textbf{输入：}}
+\renewcommand{\algorithmicensure}{\textbf{输出：}}
+\renewcommand{\algorithmiccomment}[1]{\hfill\textcolor{ink}{\small$\triangleright$\ #1}}
+\algrenewcommand\algorithmicindent{1.4em}
