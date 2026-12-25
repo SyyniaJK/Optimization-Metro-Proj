@@ -3,33 +3,75 @@
 \thispagestyle{empty}
 \begingroup
 \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}
+% 参照参考图 1：干净正方形头像，垂直居中对齐文字行
+\newcommand\CoverAvatar[1]{%
+  \raisebox{-0.38\height}{\includegraphics[width=8.6mm,height=8.6mm]{#1}}%
+}
+\newsavebox{\membertablebox}
+\savebox{\membertablebox}{%
+  \parbox{158mm}{%
+    \newcommand\CoverMember[5]{%
+      {\small #1} & \textbf{#2}
+      & \CoverAvatar{#4}\hspace{2.8mm}\textbf{#3}
+      & \textbf{#5} & \textcolor{rulegray}{\rule{24mm}{.5pt}}\\}%
+    \setlength\tabcolsep{5pt}%
+    \renewcommand{\arraystretch}{1.12}%
+    {\fontsize{10.5}{13.5}\selectfont\color{navy}%
+    \begin{tabularx}{\linewidth}{@{}c c >{\centering\arraybackslash}X c c@{}}
+    \toprule
+    \heiti 职务 & \heiti 学号 & \heiti 姓名 & \heiti 工作量比例 & \heiti 签名\\[1pt]
+    \midrule
+    \CoverMember{\MemberOneRole}{\MemberOneID}{\MemberOneName}{\MemberOneAvatar}{\MemberOneShare}
+    \addlinespace[3pt]
+    \CoverMember{\MemberTwoRole}{\MemberTwoID}{\MemberTwoName}{\MemberTwoAvatar}{\MemberTwoShare}
+    \addlinespace[3pt]
+    \CoverMember{\MemberThreeRole}{\MemberThreeID}{\MemberThreeName}{\MemberThreeAvatar}{\MemberThreeShare}
+    \addlinespace[3pt]
+    \CoverMember{\MemberFourRole}{\MemberFourID}{\MemberFourName}{\MemberFourAvatar}{\MemberFourShare}
+    \addlinespace[3pt]
+    \CoverMember{\MemberFiveRole}{\MemberFiveID}{\MemberFiveName}{\MemberFiveAvatar}{\MemberFiveShare}
+    \bottomrule
+    \end{tabularx}}%
+  }%
+}
 \begin{tikzpicture}[remember picture,overlay]
+% 保留当前精美丝带边框花纹与中心等高线装饰（cover-art.pdf）
 \node[anchor=center,inner sep=0pt] at (current page.center)
   {\includegraphics[width=\paperwidth,height=\paperheight]{assets/cover-art.pdf}};
 \tikzset{centred/.style={anchor=center,inner sep=0pt,text=navy,align=center}}
 \newcommand{\coveritem}[2]{\node[centred] at ([yshift=-#1mm]current page.north){#2};}
-\coveritem{35}{\includegraphics[width=66mm]{assets/shu-cover-logo.png}}
-\coveritem{57}{\heiti\fontsize{13}{17}\selectfont\SchoolName}
-\ifdefempty{\SchoolEnglish}{}{\coveritem{64}{\color{coverblue}\fontsize{10.5}{14}\selectfont\SchoolEnglish}}
-\coveritem{86}{\parbox{154mm}{\centering
-  {\heiti\fontsize{18}{22}\selectfont\CourseName\par}
-  \ifdefempty{\CourseEnglish}{}{\vspace{1.8mm}{\color{covergold}\fontsize{11.5}{14}\selectfont\bfseries\MakeUppercase{\CourseEnglish}\par}}}}
-\coveritem{109}{\heiti\fontsize{35}{42}\selectfont\ReportType}
-\ifdefempty{\TypeEnglish}{}{\coveritem{121}{\color{coverblue}\fontsize{14}{17}\selectfont\itshape\TypeEnglish}}
-\coveritem{158}{\parbox{155mm}{\centering
-  {\heiti\fontsize{16.5}{23}\selectfont\ReportTitle\par}
-  \ifdefempty{\TitleEnglish}{}{\vspace{2.4mm}{\color{coverblue}\fontsize{12}{15}\selectfont\TitleEnglish\par}}}}
-\coveritem{210}{\fontsize{13.5}{18}\selectfont
-\renewcommand{\arraystretch}{1.65}%
-\begin{tabular}{@{}r@{\hspace{4mm}}l@{}}
-\heiti 姓名：& \ifdefempty{\StudentName}{\textcolor{rulegray}{\rule{38mm}{.5pt}}}{\StudentName}\\
-\heiti 学号：& \ifdefempty{\StudentID}{\textcolor{rulegray}{\rule{38mm}{.5pt}}}{\StudentID}\\
-\ifdefempty{\TeacherName}{}{\heiti 教师：& \TeacherName\\}
-\ifdefempty{\ReportDate}{}{\heiti 日期：& \ReportDate\\}
-\end{tabular}}
+
+% 上半区：校徽、学院、课程名、报告类型（与 cover-art.pdf 花纹精准对齐）
+\coveritem{33}{\includegraphics[width=64mm]{assets/shu-cover-logo.png}}
+\coveritem{53}{\heiti\fontsize{13}{17}\selectfont\SchoolName}
+\ifdefempty{\SchoolEnglish}{}{\coveritem{60}{\color{coverblue}\fontsize{10}{13}\selectfont\SchoolEnglish}}
+\coveritem{80}{\parbox{154mm}{\centering
+  {\heiti\fontsize{17.5}{21}\selectfont\CourseName\par}
+  \ifdefempty{\CourseEnglish}{}{\vspace{1.4mm}{\color{covergold}\fontsize{11}{14}\selectfont\bfseries\MakeUppercase{\CourseEnglish}\par}}}}
+\coveritem{104}{\heiti\fontsize{33}{39}\selectfont\ReportType}
+\ifdefempty{\TypeEnglish}{}{\coveritem{116}{\color{coverblue}\fontsize{13.5}{16}\selectfont\itshape\TypeEnglish}}
+
+% 中心等高线装饰下方：论文中英文标题
+\coveritem{151}{\parbox{160mm}{\centering
+  {\heiti\fontsize{15.5}{21}\selectfont\ReportTitle\par}
+  \ifdefempty{\TitleEnglish}{}{\vspace{1.8mm}{\color{coverblue}\fontsize{11}{14}\selectfont\TitleEnglish\par}}}}
+
+% 多人组员信息表（含正方形头像，居中避让左下花纹）
+\node[anchor=north,inner sep=0pt] at ([yshift=-166mm]current page.north){\usebox{\membertablebox}};
+
+% 指导教师、日期与组长联系方式（置于表格下方安全白区）
+\node[anchor=north,inner sep=0pt,text=ink] at ([yshift=-234mm]current page.north){%
+  \parbox{158mm}{\centering\fontsize{10.5}{14}\selectfont
+    \heiti 指导教师：\normalfont\TeacherName\qquad
+    \heiti 日期：\normalfont\ReportDate\qquad
+    \heiti 组长手机：\normalfont\LeaderPhone
+  }%
+};
+
+% 右下角得分栏（避开左下丝带装饰）
 \ifShowScore
-\node[centred,anchor=east] at ([xshift=-23mm,yshift=42mm]current page.south east)
-  {\heiti\fontsize{11}{14}\selectfont 得分\quad\textcolor{rulegray}{\rule{23mm}{.5pt}}};
+\node[centred,anchor=east] at ([xshift=-24mm,yshift=36mm]current page.south east)
+  {\heiti\fontsize{11}{14}\selectfont 得分\quad\textcolor{rulegray}{\rule{26mm}{.55pt}}};
 \fi
 \end{tikzpicture}
 \null

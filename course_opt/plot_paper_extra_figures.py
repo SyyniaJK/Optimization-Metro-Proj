@@ -28,9 +28,12 @@ from matplotlib.patches import PathPatch
 
 
 def setup_academic_style():
+    # Strictly unify typography with LaTeX shureport.cls:
+    # SimSun (CJK Songti + matching serif Latin/digits) + STIX math (= Times New Roman)
+    # Using SimSun first prevents matplotlib glyph-fallback warnings inside mathtext/bold strings.
     plt.rcParams.update({
-        "font.family": "sans-serif",
-        "font.sans-serif": ["Microsoft YaHei", "SimHei", "DejaVu Sans"],
+        "font.family": "serif",
+        "font.serif": ["SimSun", "SimHei", "Times New Roman", "DejaVu Serif"],
         "axes.unicode_minus": False,
         "mathtext.fontset": "stix",
         "axes.edgecolor": "#334155",

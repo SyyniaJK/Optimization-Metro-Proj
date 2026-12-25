@@ -5,14 +5,14 @@
 % 引言与创新 -> 文献综述 -> 数学建模与凸重构理论 -> 双层求解算法 -> 数值实验与深度分析 -> 结论展望
 % ==========================================================================
 
-\section{引言}
+\section[引言\tocsep Introduction]{引言}
 
-\subsection{研究背景与现实意义}
+\subsection[研究背景与现实意义\tocsep Background and Practical Significance]{研究背景与现实意义}
 作为超大城市公共出行的骨干动脉，高密度城市轨道交通网络在早高峰时段长期运行于近饱和甚至局部过饱和状态。以上海地铁为例，中心城区多条干线在核心换乘枢纽高度交织，跨江与向心通勤客流高度集中于少数咽喉断面。一旦核心干线（如 2 号线“人民广场—南京东路”越江咽喉区段）因信号、供电或列车故障发生短区间临时中断，数以万计的受阻乘客将在极短时间内通过邻近换乘站转向替代线路，引发跨线客流突变、换乘通道严重积压以及延误向全网级联扩散\upcite{17,19}。
 
 在突发短区间中断发生后的黄金处置窗口内，轨道交通运营调度中心面临一项紧迫的资源配置决策：受限于既有信号追踪间隔、可用备用车底与乘务排班预算（例如全网应急加开上限 $B=20\text{ 班/小时}$），\textbf{应当优先对全网 18 条线路中的哪些线路加密发车，以及各线应加密至何种频率}，从而以有限的应急运力最大限度压降全网乘客延误与枢纽换乘超载？该问题既直接关系到超大城市公共安全与极端事件下的出行韧性，又本质上构成一类极具代表性的\textbf{带资源耦合约束的非线性双层网络优化问题}\upcite{6,8}，对检验与深化现代最优化理论在复杂工程系统中的落地能力具有重要学术价值与现实意义。
 
-\subsection{核心科学挑战}
+\subsection[核心科学挑战\tocsep Core Scientific Challenges]{核心科学挑战}
 尽管公共交通发车频率优化（Transit Network Frequency Setting Problem, TNFSP）已受到广泛关注，但面向高密度多线轨交突发中断的全网连续优化仍面临三项相互交织的深层挑战：
 \begin{enumerate}
   \item \textbf{离散间隔建模导致的非凸约束与维数灾难}：传统工程实践多以发车间隔 $h_l$（分钟）为决策变量，并采用人工预选 2--3 条受影响线路的离散网格枚举（步长 $0.5\text{ min}$）进行寻优。一方面，额外发车班次预算 $\sum_l (60/h_l - 60/h_l^0) \le B$ 在间隔空间呈高度非线性非凸形态，掩盖了问题内在的凸结构；另一方面，若将受控范围扩展至 8 条核心走廊或全网 18 条线路，离散组合数将分别飙升至 $5.76\times 10^6$ 与 $10^{14}$ 以上，网格枚举彻底失效，迫使决策者仅凭经验人为框定局部线路，极易错失隐藏在全网中的关键分流走廊。
@@ -20,7 +20,7 @@
   \item \textbf{双层拥堵反馈诱发的非凸局部极小（类 Braess 换乘陷阱）}：在主从双层结构中，调度中心调整发车频率会立即改变路网候车与拥堵阻抗，诱发下层乘客按随机用户均衡（SUE）重新选路\upcite{9,14}。本文研究深刻揭示：若仅依赖固定客流的单层优化指导全网加密，求解器会因局部高负荷而盲目向特定干线倾斜运力，反而诱使大量跨江绕行客流涌向共用枢纽站，诱发类似交通网络 Braess 悖论\upcite{16}的\textbf{换乘过载陷阱}，导致系统深陷劣质局部极小。
 \end{enumerate}
 
-\subsection{本文工作与主要创新点}
+\subsection[本文工作与主要创新点\tocsep Contributions and Innovations]{本文工作与主要创新点}
 针对上述挑战，本文系统融合凸分析、非线性最小二乘、线搜索与信赖域方法、拟牛顿法、拉格朗日对偶理论\upcite{1,2,3}以及交通网络随机用户均衡理论\upcite{14,15}，构建了面向上海地铁短区间中断的\textbf{连续双层发车频率优化理论与协同求解框架}。本文的主要创新点与优越性集中体现在四个方面：
 \begin{enumerate}
   \item \textbf{频率空间凸重构、光滑逼近与严格最优性证明}：通过决策变量变换 $f_l=60/h_l$ 将非线性预算边界与安全间隔约束重构为紧致凸多面集 $X$；采用阻尼 Gauss–Newton 与 Levenberg–Marquardt 非线性最小二乘法标定 $C^\infty$ 严格凸拥堵阻抗，从理论上严格证明了固定客流上层子问题的严格凸性、唯一全局最优性、强对偶性（$v(P)=v(D)$）、凸多面集欧氏投影的闭式注水 KKT 结构，以及对偶影子价格 $\lambda^*(B)$ 的单调非增定价特性。
@@ -32,22 +32,22 @@
 \paragraph{研究切入与全文推进脉络}
 为便于快速把握本文由浅入深的建模与求解逻辑，全文按四步递进展开：（1）\textbf{以真实痛点切入}（第 2、3.1--3.2 节）——将 2 号线中断下的调车决策与乘客自利绕行抽象为主从双层优化问题；（2）\textbf{以凸重构与光滑化破局}（第 3.3--3.4 节）——通过换元 $f_l=60/h_l$ 与非线性最小二乘光滑化把固定客流上层子问题变为严格凸规划，借助拉格朗日对偶将 18 线求解压至毫秒级并获得影子价格；（3）\textbf{以双层闭环攻克反直觉陷阱}（第 4 节）——直面单层最优反而诱发 9 号线“类 Braess 换乘过载”的难题，引入 Fisk SUE 流量均衡与分层嵌套投影 BFGS 逃逸局部极小；（4）\textbf{以全口径实景与鲁棒性收官}（第 5 节）——结合上海地铁真实路网空间热力对比、多维参数灵敏度与蒙特卡洛随机客流扰动，全面验证方案的理论严谨性与工程优越性。
 
-\section{研究现状与文献综述}
+\section[研究现状与文献综述\tocsep Related Work]{研究现状与文献综述}
 
-\subsection{公共交通发车频率优化与双层规划}
+\subsection[公共交通发车频率优化与双层规划\tocsep Transit Frequency Optimization and Bi-Level Modeling]{公共交通发车频率优化与双层规划}
 公共交通发车频率设定问题（TNFSP）旨在有限车队或运力预算下确定各线路最优发车频率，使乘客广义出行费用与运营成本达到最优权衡\upcite{12}。早期研究以 Spiess 与 Florian\upcite{7} 提出的最优策略配流模型为基石，将频率对候车时间的影响纳入路径选择。在此基础上，Constantin 与 Florian\upcite{8} 首次将 TNFSP 形式化为非线性双层规划（Bi-level Programming）问题，上层优化线路频率、下层刻画乘客均衡配流，并采用次梯度算法进行迭代求解。然而，双层规划在一般意义下属于强 NP-hard 非凸优化问题\upcite{6}，随着路网规模扩大，直接求解的数值稳定性与局部极小风险显著上升。
 
 为应对大规模路网的计算瓶颈，后续研究沿两条路线展开：一是借助混合整数线性规划（MILP）重构或禁忌搜索等元启发式算法（如 Martínez 等\upcite{10}），但离散化重构在多线高分辨率场景下仍面临维度膨胀，而元启发式方法缺乏对偶下界与最优性认证；二是基于连续弹性与非线性规划的走廊运力配置（如 Verbas 与 Mahmassani\upcite{11}），在大规模芝加哥公交网络上验证了预算约束下“乘客收益—运营成本”的帕累托权衡潜力，但尚未针对突发中断下的枢纽换乘级联过载与双层非凸陷阱开展机理级剖析。
 
-\subsection{城市轨道交通突发中断调度与拥堵均衡机制}
+\subsection[城市轨道交通突发中断调度与拥堵均衡机制\tocsep Metro Disruption Recovery and Equilibrium]{城市轨道交通突发中断调度与拥堵均衡机制}
 城市轨道交通突发中断后的实时恢复调度涵盖运行图调整、小交路折返、限流控制与地面公交接驳等多个维度\upcite{17}。Cadarso 等\upcite{18} 建立了耦合时刻表恢复与动态客流需求的集成优化模型，强调中断期间客流再分配对调度方案有效性的决定性影响；Jin 等\upcite{20} 研究了局部公交接驳对提升地铁网络韧性的作用，指出运力不匹配易引发二次积压；Gao 等\upcite{21} 针对过饱和中断场景设计了跳停与发车重排策略；Yin 等\upcite{22} 则进一步通过近似动态规划探讨了不确定客流与牵引能耗的协同优化。同时，Cats 与 Jenelius\upcite{19} 在斯德哥尔摩轨交动态脆弱性评估中指出，仅依据静态拓扑或初始客流重要度制定应急措施往往会引发反直觉的拥堵溢出效应。
 
 在客流分配理论层面，Daganzo 与 Sheffi\upcite{13} 奠定了随机用户均衡（SUE）的数学基础；Fisk\upcite{14} 证明了 Logit 型 SUE 等价于包含熵项与路段阻抗积分的严格凸规划问题；Powell 与 Sheffi\upcite{15} 进一步严格证明了预设步长 $\alpha_k=1/k$ 的连续平均法（MSA）在流量空间的全局收敛性；Cepeda 等\upcite{9} 将拥堵频次配流拓展至带严格运能约束的公共交通网络。值得注意的是，当乘客依据局部最优自利选路时，盲目增加网络中某条路径的运力反而可能加剧下游共用瓶颈的拥堵，即经典的 Braess 悖论\upcite{16}。这一机制在多线交织的地铁换乘枢纽中具有极强隐蔽性，却是既有应急频率优化研究中鲜少被显式识别并设计算法予以逃逸的关键盲区。
 
-\subsection{约束非线性最优化与对偶分解方法}
+\subsection[约束非线性最优化与对偶分解方法\tocsep Constrained Nonlinear Optimization and Dual Decomposition]{约束非线性最优化与对偶分解方法}
 从最优化理论视角审视，高效求解大规模连续网络资源分配的核心在于发掘问题潜在的凸性与可分结构\upcite{1,2}。对于含不可微过载项的工程阻抗，非线性最小二乘法中的阻尼 Gauss–Newton 与 Levenberg–Marquardt 算法可通过自适应阻尼稳定地构造光滑代理模型\upcite{1,3}。当耦合约束呈线性预算形式时，拉格朗日对偶分解能够将高维耦合规划解耦为低维独立子问题，并依托 Slater 条件与 KKT 定理获得零对偶间隙的全局最优证书及具有经济学定价意义的影子价格\upcite{1,2}。对于一般约束非线性规划，Rockafellar\upcite{4} 奠定了增广拉格朗日法（ALM）的收敛理论基础，使其能够无缝结合最速下降、共轭梯度、BFGS 拟牛顿及信赖域折线法等经典无约束数值算法\upcite{1,3}；而对于高维双层外层黑盒或隐式目标，Bertsekas\upcite{5} 提出的约束投影拟牛顿框架通过在每步迭代执行可行集欧氏投影与 Armijo 弧搜索，兼顾了超线性曲率加速与严格可行性保持。
 
-\subsection{研究空白与本文定位}
+\subsection[研究空白与本文定位\tocsep Research Gaps and Positioning]{研究空白与本文定位}
 综合上述文献，表~\ref{tab:lit-gap} 系统对比了既有代表性研究范式与本文框架的核心特性。可以看出，既有方法往往难以同时兼顾\textbf{全网可扩展性、严格凸对偶最优性保证、全量 OD 拥堵均衡一致性以及双层类 Braess 陷阱逃逸能力}。本文通过将最优化理论的严格性与双层交通均衡的机理洞察深度融合，精准填补了上述研究空白。
 
 \begin{table}[htbp]
@@ -69,9 +69,9 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{tabularx}
 \end{table}
 
-\section{数学建模与凸重构理论}
+\section[数学建模与凸重构理论\tocsep Mathematical Modeling and Convex Reformulation]{数学建模与凸重构理论}
 
-\subsection{站点—线路双层状态图与符号体系}
+\subsection[站点—线路双层状态图与符号体系\tocsep State-Graph Representation and Notation]{站点—线路双层状态图与符号体系}
 考虑由 18 条线路组成的上海地铁网络，构建“站点—线路”状态图 $G=(V,E)$：每个状态节点 $v=(s,l)\in V$ 表示乘客处于物理车站 $s$ 的线路 $l$ 站台；边集 $E=E_{\text{ride}}\cup E_{\text{tr}}$ 由同线相邻站之间的乘车边 $E_{\text{ride}}$ 及同一物理换乘站不同线路站台之间的换乘边 $E_{\text{tr}}$ 构成。早高峰 $T=60\text{ min}$ 内共有全网有效 OD 对集合 $\mathcal{W}$（$|\mathcal{W}|=84$，总客流 $N_{\text{pax}}=41,708$ 人次/小时）。当 2 号线“人民广场—南京东路”区间发生突发双向中断时，从状态图 $G$ 中移除对应的双向乘车边，得到中断路网 $G_{\text{fault}}$。为便于查阅，表~\ref{tab:notation} 汇总了全文核心数学符号。
 
 \begin{table}[htbp]
@@ -98,7 +98,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{tabularx}
 \end{table}
 
-\subsection{主从双层发车频率优化模型}
+\subsection[主从双层发车频率优化模型\tocsep Bi-Level Frequency Optimization Model]{主从双层发车频率优化模型}
 从运营机理上看，地铁中断应急调度天然具有\textbf{“调度中心先拍板调车，乘客再用脚投票改道”}的主从博弈（Stackelberg）特征：调度中心调整发车频率后，各线等车时间与拥挤度随之变化，乘客会自利地重新选择更快路径，而重新汇聚的客流又反过来决定哪些换乘枢纽爆满。遵循公共交通双层频率优化框架\upcite{8,9}，建立如下上层应急运力配置与下层客流随机均衡耦合的双层规划模型：
 
 \paragraph{上层问题（Leader：应急运力最优配置）}
@@ -133,7 +133,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{equation}
 其一阶 KKT 条件恰好导出经典的 Logit 分配律 $P_k^{rs} = \exp(-\theta\tilde{C}_k^{rs}) / \sum_{j\in\mathcal{K}_{rs}}\exp(-\theta\tilde{C}_j^{rs})$。
 
-\subsection{频率空间凸重构与非线性最小二乘光滑逼近}
+\subsection[频率空间凸重构与非线性最小二乘光滑逼近\tocsep Convex Reformulation and Smooth Approximation]{频率空间凸重构与非线性最小二乘光滑逼近}
 要使上述双层问题能够运用现代最优化算法高效求解，必须先搬开两块数学“绊脚石”：\textbf{预算约束非凸}与\textbf{排队函数不可导}。式~\eqref{eq:bilevel-upper} 的首项突破在于\textbf{从发车间隔 $h_l$ 到发车频率 $f_l=60/h_l$ 的变量凸重构}：在原始间隔空间，资源预算约束 $\sum_{l\in S}(60/h_l - 60/h_l^0)\le B$ 对应的可行域呈非凸双曲界面；而换到频率空间后，可行域 $X$ 由 $2m+1$ 个线性不等式围成，瞬间化为标准紧致凸多面集\upcite{1,2}。
 
 进一步，为克服过载铰链函数 $\max(0,\rho-1)$ 在 $\rho=1$ 处的尖点不可微性，本文引入两类在 $\rho>0$ 上二阶连续可微且严格递增的凸光滑模型：其一为交通工程经典的 BPR 幂函数 $\hat{y}_{\text{BPR}}(\rho;a,b)=a\rho^b$，用于拟合含预拥堵摩擦的综合阻抗样本 $y_{\text{BPR}}(\rho)=\max(0,\rho-1)+0.15\max(0,\rho-0.7)^2$；其二为平移 Softplus 光滑铰链 $\hat{y}_{\text{SP}}(\rho;a,c)=a\tau\ln(1+\exp((\rho-c)/\tau))$（宽度 $\tau=0.08$），用于高精度光滑逼近纯过载铰链 $\max(0,\rho-1)$。设采样残差向量 $r(x)=\hat{y}(\rho;x)-y$，雅可比矩阵 $J_k=\nabla r(x^{(k)})^T$，最小化非线性最小二乘目标 $f_{\text{LS}}(x)=\frac{1}{2}\|r(x)\|_2^2$。本文分别采用阻尼 Gauss–Newton 法（沿正规方程 $J_k^TJ_kd_k=-J_k^Tr_k$ 执行 Armijo 回溯线搜索）与 Levenberg–Marquardt（L-M）法\upcite{1,3}求解：
@@ -154,7 +154,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{aligned}
 \end{equation}
 
-\subsection{理论性质与最优性认证}
+\subsection[理论性质与最优性认证\tocsep Theoretical Properties and Optimality Certificates]{理论性质与最优性认证}
 围绕重构后的固定客流凸子问题~\eqref{eq:convex-sub} 与完整双层模型~\eqref{eq:bilevel-upper}--\eqref{eq:sue-fisk}，建立如下系统的最优性与对偶理论链条。
 
 \begin{theorem}[严格凸性、唯一全局最优与强对偶性]\label{thm:convex-duality}
@@ -202,7 +202,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 定理~\ref{thm:convex-duality} 严格保证了固定客流子问题~\eqref{eq:convex-sub} 的全局唯一最优性；但在完整双层模型~\eqref{eq:bilevel-upper}--\eqref{eq:sue-fisk} 中，由于下层候选路径切换与换乘站二次拥堵反馈的隐式耦合，复合目标 $J(f)$ 关于 $f$ 不再具有全局凸性\upcite{6}，存在由不同绕行走廊主导的多个局部极小吸引域。因此，本文明确界定最优性边界：固定客流子问题由机器精度强对偶间隙认证全局最优；完整双层问题则依托分层嵌套子空间多起点策略与投影拟牛顿精修，求得逃逸类 Braess 陷阱且在同预算口径下严格支配离散基线的高质量局部最优解。
 \end{remark}
 
-\section{双层协同求解算法设计}
+\section[双层协同求解算法设计\tocsep Bi-Level Collaborative Algorithm Design]{双层协同求解算法设计}
 
 为克服直接求解双层规划的计算复杂度与非凸陷阱，本文设计了“\textbf{光滑凸化 $\to$ 拉格朗日对偶精确求解 $\to$ Fisk SUE 流量均衡 $\to$ 分层子空间投影 BFGS 闭环精修}”的四阶段协同求解框架，整体架构如图~\ref{fig:framework} 所示。
 
@@ -251,7 +251,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \caption{面向地铁短区间中断的双层发车频率优化四阶段协同求解总体框架（横向基准模块与主线求解路径清晰分离）}\label{fig:framework}
 \end{figure}
 
-\subsection{固定客流精确内层求解：拉格朗日对偶分解}
+\subsection[固定客流精确内层求解：拉格朗日对偶分解\tocsep Exact Inner Lagrangian Dual Decomposition]{固定客流精确内层求解：拉格朗日对偶分解}
 式~\eqref{eq:convex-sub} 中唯一把 18 条线路捆绑在一起的，是共享的总加开班次上限 $\sum_{l\in S}(f_l-f_l^0)\le B$。\textbf{拉格朗日对偶分解的物理直觉极为清晰}：为每班应急运力设定一个统一的内部“影子价格” $\lambda\ge 0$，各条线路只需各自比较“加开一班车能省下的延误”与“影子价格 $\lambda$”即可独立决策，原本的高维联合规划由此彻底拆解为 $m$ 道互不干扰的一维简单凸优化题。具体构造部分拉格朗日函数：
 \begin{equation}\label{eq:partial-lagrangian}
   L(f,\lambda) = \sum_{l\in S}\big[\phi_l(f_l)+\lambda(f_l-f_l^0)\big] - \lambda B, \qquad f_l \in [f_l^0,\, f_l^{\max}].
@@ -280,12 +280,12 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{下层随机用户均衡求解：Fisk 流量空间平均 MSA 与图计算加速}
+\subsection[下层随机用户均衡求解：Fisk MSA 与图计算加速\tocsep Lower-Level Fisk SUE and Graph Acceleration]{下层随机用户均衡求解：Fisk 流量空间平均 MSA 与图计算加速}
 在既有原型仿真中，下层客流分配面临两项瓶颈：一是在 84 对 OD 路径搜索内循环中反复重构图结构与字符串节点索引，导致单次全量 OD 评价耗时过长，被迫以 8-OD 抽样替代全量评价；二是采用缺乏收敛证明的 3 轮固定阻尼更新，易在拥堵较高时残留震荡。
 
 为此，本文实施两项结构化升级：（1）\textbf{预计算静态整数索引的无损图计算重构}——将状态图节点映射、边端点整数索引及拓扑邻接表预计算并移出 OD 内循环，仅在拥堵迭代中按向量化方式刷新边权。经启动校验，该重构与原版全量仿真器的目标函数绝对误差严格为 $0$，而单次全量 84-OD 三轮拥堵评价耗时压缩至 0.300 s（提速约 5 倍），从而在优化全过程彻底取消抽样截断；（2）\textbf{Fisk 流量空间平均 MSA 均衡}\upcite{14,15}——在第 $k$ 轮由当前阻抗生成辅助 Logit 配流 $y^{(k)}$，并按步长 $\alpha_k=1/k$ 在流量空间执行凸平均 $x^{(k)}=(1-1/k)x^{(k-1)}+(1/k)y^{(k)}$，以相对均衡间隙 $\|x^{(k)}-x^{(k-1)}\|_2/(1+\|x^{(k-1)}\|_2)\le 10^{-2}$ 严格判定收敛。
 
-\subsection{双层闭环精修：分层嵌套子空间热启动与两尺度投影 BFGS}
+\subsection[双层闭环精修：分层热启动与投影 BFGS\tocsep Hierarchical Warm-Start and Projected BFGS]{双层闭环精修：分层嵌套子空间热启动与两尺度投影 BFGS}
 将阶段二（拉格朗日对偶）与阶段三（全量 OD 拥堵配流）直接交替迭代，虽然能够快速响应显式候车时间与线路运能瓶颈，但如注记~\ref{rem:bilevel-nonconvex} 所述，固定客流代理目标无法预见“加密某线路后诱发下层乘客改道涌入换乘站”的间接拥堵效应。实证表明，在 8 线与 18 线全网优化中，单层对偶交替解极易被 9 号线的初始高负荷误导而深陷世纪大道换乘过载陷阱（总目标停滞于 88,689）。
 
 为系统破解该双层非凸陷阱，本文设计如算法~\ref{alg:bilevel} 所示的两大协同机制：
@@ -323,7 +323,7 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{algorithmic}
 \end{algorithm}
 
-\subsection{严格凸子问题的多算法横向基准设计}
+\subsection[严格凸子问题的多算法横向基准设计\tocsep Multi-Solver Benchmarking Design]{严格凸子问题的多算法横向基准设计}
 需要明确说明的是，除主线默认的拉格朗日对偶分解求解器外，为系统检验不同阶数非线性优化算法在大规模约束凸规划上的理论收敛特性并交叉验证定理~\ref{thm:convex-duality} 的全局唯一最优性，本文在独立基准测试环节将式~\eqref{eq:convex-sub} 通过增广拉格朗日法（ALM）\upcite{4}转化为光滑无约束子问题序列：
 \begin{equation}\label{eq:alm}
 \begin{aligned}
@@ -334,14 +334,14 @@ MILP / 元启发式\upcite{10,18} & 中（组合求解耗时） & 弱/启发式�
 \end{equation}
 其中 $g_B(f)=\sum_{l\in S}(f_l-f_l^0)-B$。在完全一致的初值与停止准则下，独立实现并横向对比四类经典无约束求解器\upcite{1,3}：（1）\textbf{最速下降法（SD）}（配强 Wolfe 线搜索）；（2）\textbf{再开始 Fletcher–Reeves 共轭梯度法（FR-CG）}（配强 Wolfe 准则 $\sigma=0.3<0.5$ 与周期/Powell 正交重启）；（3）\textbf{BFGS 拟牛顿法}（正定逆海森更新 + 强 Wolfe 线搜索）；以及（4）\textbf{信赖域折线法（Dog-leg）}（利用精确解析海森配 L-M 正定修正，在信赖域半径 $\Delta_k$ 内沿柯西点至牛顿点折线求解二次子问题）。该横向基准模块仅用于严格凸子问题的算法性能验证，与主线双层求解路径清晰解耦。
 
-\section{数值实验与深度机制分析}
+\section[数值实验与深度机制分析\tocsep Numerical Experiments and Mechanism Analysis]{数值实验与深度机制分析}
 
-\subsection{实验场景、参数配置与基线说明}
+\subsection[实验场景、参数配置与基线说明\tocsep Experimental Setup and Baselines]{实验场景、参数配置与基线说明}
 实验面向上海地铁 1--18 号线早高峰全网状态图（84 对有效 OD，总客流 41,708 人次/小时），核心中断场景设定为 2 号线“人民广场—南京东路”区间双向中断 1 小时。单列车定员 $C_{\text{train}}=850$ 人，换乘枢纽小时通行能力 $C_{\text{tr}}=4,300$ 人/小时，最小安全发车间隔 $h_{\min}=1.5\text{ min}$，总应急加开预算 $B=20\text{ 班/小时}$，目标权重取 $\alpha=1.0,\;\beta=3.0,\;w_q=0.35,\;\eta=50.0$，Logit 灵敏度 $\theta=0.22$。
 
 在正常运营状态下，系统总目标为 5,168.5（人均平均损失 0.124 min/人，全网换乘超载 261.3 人/h）；2 号线短区间中断且未采取任何加密调度时（\textbf{Fault Base}），系统总目标骤升至 \textbf{99,562.7}（人均平均损失 2.388 min/人，世纪大道换乘站客流攀升至 6,479.4 人/h，超载达 2,179.4 人/h）。为客观衡量所提连续双层框架的优越性，本文设立三类对照基线：（1）\textbf{3 线离散网格枚举基线（Discrete Enum Baseline）}——人工选定受影响最直接的 $\{2,8,10\}$ 号线，按 $0.5\text{ min}$ 步长在可行域内完全枚举（共 81 个可行组合），同时报告 8-OD 抽样搜索与全量 84-OD 枚举结果；（2）\textbf{单层固定客流对偶解（Single-Level Dual）}——仅运行阶段一而不启用分层嵌套逃逸与投影 BFGS 精修，用以隔离验证双层类 Braess 陷阱机理；（3）\textbf{本文双层协同框架（BiLevel-Opt 3L / 8L / 18L）}——分别在 3 线 $\{2,8,10\}$、8 线核心走廊 $\{1,2,4,8,9,10,12,14\}$ 及全网 18 线空间上运行。所有方案均在\textbf{完全相同的全量 84-OD 拥堵反馈仿真器与 $B\le 20$ 预算口径}下进行公平评价。
 
-\subsection{实验一：非线性最小二乘拥堵光滑化标定}
+\subsection[实验一：非线性最小二乘拥堵光滑化标定\tocsep Exp. 1: Nonlinear Least-Squares Smooth Calibration]{实验一：非线性最小二乘拥堵光滑化标定}
 在负载率区间 $\rho\in[0.2,2.0]$ 上采集 37 个样本，对比阻尼 Gauss–Newton 与 Levenberg–Marquardt 在 BPR 与 Softplus 两类光滑凸拥堵模型上的拟合精度与效率（$\|\nabla f_{\text{LS}}\|_2 \le 10^{-10}$），见表~\ref{tab:exp1} 与图~\ref{fig:exp1}。结果显示：Softplus 铰链以极低误差（RMSE 仅 \textbf{0.0113}）高精度贴合分段函数 $\max(0,\rho-1)$ 并保持全域 $C^\infty$ 严格凸；Levenberg–Marquardt 借助信赖域比值动态调节阻尼，在两类模型上均比阻尼 Gauss–Newton 耗时缩短 \textbf{2.4--4.5 倍}，为后续二阶优化奠定了可靠的光滑曲率基础。
 
 \begin{table}[htbp]
@@ -368,7 +368,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
   \caption{非线性最小二乘光滑凸拥堵函数标定曲线（左）及阻尼 Gauss–Newton 与 Levenberg–Marquardt 梯度收敛对比（右）}\label{fig:exp1}
 \end{figure}
 
-\subsection{实验二：七类求解器收敛阶、强对偶与全网扩展性基准}
+\subsection[实验二：七类求解器收敛阶、强对偶与扩展性\tocsep Exp. 2: Multi-Solver Convergence and Scalability]{实验二：七类求解器收敛阶、强对偶与全网扩展性基准}
 在 3 线、8 线与全网 18 线三种规模下，数值验算固定客流子问题~\eqref{eq:convex-sub} 的海森最小特征值依次为 1.776、1.776 与 0.838（均严格为正），直接证实定理~\ref{thm:convex-duality}。表~\ref{tab:exp2} 与图~\ref{fig:exp2} 给出七类求解器在 $B=20$ 下的横向基准结果，凝练为三项核心发现：（1）\textbf{唯一全局最优与零对偶间隙}——七类求解器在 8 线与 18 线上均收敛至完全一致的目标值（70,808.95 / 141,518.63）与影子价格（550.28 / 707.25），\code{DualKKT\_Newton} 强对偶间隙低至 $\sci{6.17}{-16}\sim\sci{3.91}{-15}$、KKT 残差为 0；（2）\textbf{教科书级收敛速率谱系}——信赖域折线法（Dog-leg）凭精确二阶信息 7 步即呈二次收敛降至 $\sci{4.65}{-13}$，再开始 FR-CG 与 BFGS 展现超线性加速（23--29 步），而最速下降法受多线负荷异质性影响呈缓慢线性锯齿（18 线耗时 659 ms，为 Dog-leg 的 130 倍）；（3）\textbf{打破 $10^{14}$ 级维数灾难}——面对全网 18 条线路，\code{DualKKT\_Newton}（11.51 ms）与 Dog-leg（5.05 ms）呈近似线性 $O(m)$ 扩展性，而内层采用无导数一维搜索（Golden / Quad3）的对偶方法虽同样收敛至全局最优，但耗时约为一维牛顿法的 15--18 倍，印证了二阶信息加速的价值。
 
 \begin{table}[htbp]
@@ -406,7 +406,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
   \caption{七类求解器在 8 线子问题上的梯度范数衰减（左）、目标误差收敛轨迹（中）及 3/8/18 线求解耗时扩展性（右）}\label{fig:exp2}
 \end{figure}
 
-\subsection{实验三：全网双层优化主结果、消融实验与“类 Braess 陷阱”机理剖析}
+\subsection[实验三：全网双层主结果、消融与类 Braess 陷阱\tocsep Exp. 3: Main Results, Ablation, and Braess Trap]{实验三：全网双层优化主结果、消融实验与“类 Braess 陷阱”机理剖析}
 为严谨量化每一项建模与算法设计的净贡献，表~\ref{tab:exp3} 在\textbf{完全一致的 20 班/小时预算与全量 84-OD 拥堵仿真口径}下，系统呈现了主线对比与消融实验结果；图~\ref{fig:exp3} 与图~\ref{fig:exp4} 分别展示了全网性能对比及各线最优应急运力配置。
 
 \begin{table}[htbp]
@@ -435,7 +435,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=.98\linewidth]{fig03_bilevel_mainline_comparison.png}
-  \caption{主线短区间中断下各调度方案在全量 84-OD 真实仿真器上的总目标、人均平均损失与换乘超载对比}\label{fig:exp3}
+  \caption{主线短区间中断下各调度方案在全量 84-OD 真实仿真器上的性能对比：（a）全尺度总目标与类 Braess 陷阱逃逸；（b）优化方案局部放大与相对离散基线净降幅；（c）世纪大道换乘超载削减}\label{fig:exp3}
 \end{figure}
 
 \begin{figure}[htbp]
@@ -458,7 +458,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
   \caption{上海地铁 18 线真实路网空间效果对比（聚焦核心越江走廊并附全网缩略图）：（a）2 号线中断后世纪大道爆发 2,179 人/h 重度换乘超载；（b）单层固定客流对偶解误重仓加密 9 号线（$4.00\to 3.04\text{ min}$），陷入世纪大道 2,167 人/h 超载的类 Braess 陷阱；（c）本文全网双层框架自动发掘 14 号线平行越江分流走廊（$5.50\to 3.77\text{ min}$）并协同 2/10 号线，世纪大道红环肉眼可见地骤缩 82.5\% 至 382 人/h}\label{fig:braess}
 \end{figure}
 
-\subsection{实验四：Fisk SUE 均衡收敛性与 \texorpdfstring{$1.35\times$}{1.35x} 极端大客流压力测试}
+\subsection[实验四：Fisk SUE 收敛与 1.35× 客流激增测试\tocsep Exp. 4: Fisk SUE and 1.35× Peak-Surge Test]{实验四：Fisk SUE 均衡收敛性与 \texorpdfstring{$1.35\times$}{1.35x} 极端大客流压力测试}
 为检验下层流量平均 MSA 的均衡收敛特性及所提双层框架在同时触发线路超载与换乘超载极端工况下的鲁棒性，将全网客流需求放大至 $1.35\times$（56,306 人次/小时），结果见表~\ref{tab:exp4} 与图~\ref{fig:exp5}。
 
 \begin{table}[htbp]
@@ -487,7 +487,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
 
 图~\ref{fig:exp5} 左图表明，采用满足 Powell–Sheffi 收敛定理\upcite{15} 的流量平均 MSA 后，故障未优化网络经 8 步稳定收敛至相对间隙 $\sci{8.06}{-3}<10^{-2}$；而在 \code{BiLevel-Opt 8L} 优化后的路网中，由于拥堵阻抗大幅缓和，仅 \textbf{3 步} 即达到 $\sci{4.72}{-5}$ 的极高精度均衡。右图与表~\ref{tab:exp4} 进一步证明，当全网遭遇 $1.35\times$ 极端客流冲击、同时爆发线路超载（3,693.0 人/h）与换乘超载（4,439.8 人/h）时，\code{BiLevel-Opt 8L} 能够将全网线路超载\textbf{彻底清零}、换乘超载腰斩 \textbf{50.1\%}、总目标锐减 \textbf{52.6\%}，且在所有指标上持续优于离散枚举基线。
 
-\subsection{实验五：多维参数灵敏度、影子价格 \texorpdfstring{$\lambda^*(B)$}{lambda*(B)} 与运营管理启示}
+\subsection[实验五：多维参数灵敏度与影子价格定价\tocsep Exp. 5: Sensitivity Analysis and Shadow Pricing]{实验五：多维参数灵敏度、影子价格 \texorpdfstring{$\lambda^*(B)$}{lambda*(B)} 与运营管理启示}
 为系统检验模型在关键运营参数变动下的响应规律，本文首先将总应急加开预算 $B$ 从 5 等步扫描至 35 班/小时，测算 3 线与 8 线网络的拉格朗日影子价格 $\lambda^*(B)$ 与真实双层 Pareto 前沿（表~\ref{tab:exp5}、图~\ref{fig:exp6}）；进一步在全量 84-OD 口径下，对\textbf{单位调度成本权重 $\eta\in[20,750]$}、\textbf{最小安全发车间隔 $h_{\min}\in[1.5,2.5]\text{ min}$} 以及 \textbf{Logit 路径选择灵敏度 $\theta\in[0.10,0.40]$} 开展三维参数灵敏度扫描（图~\ref{fig:exp8}）。
 
 \begin{table}[htbp]
@@ -531,7 +531,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
   \item \textbf{Logit 灵敏度 $\theta$ 全区间结构性支配}：图~\ref{fig:exp8}（c）表明，无论乘客对拥堵较不敏感（$\theta=0.10$）还是高度理性敏感（$\theta=0.40$），\code{BiLevel-Opt 8L} 始终将 14 号线识别为核心平行分流走廊（$h_{14}\in[3.77,4.13]\text{ min}$），并在全区间以 \textbf{825--1,158} 的稳定净优势严格支配离散枚举基线。
 \end{enumerate}
 
-\subsection{实验六：蒙特卡洛客流波动鲁棒性检验}
+\subsection[实验六：蒙特卡洛客流波动鲁棒性检验\tocsep Exp. 6: Monte Carlo Demand-Uncertainty Robustness]{实验六：蒙特卡洛客流波动鲁棒性检验}
 现实早高峰客流在突发中断期间存在显著随机波动。为检验不重新求解时刻表条件下的样本外运行稳健性，本文对全量 84 对 OD 需求施加联合随机冲击——全局高峰波动 $\delta_k\sim\mathcal{U}(-8\%,+12\%)$ 叠加各 OD 独立随机扰动 $\varepsilon_{rs}^{(k)}\sim\mathcal{U}(-15\%,+15\%)$，生成 $N_{\text{MC}}=30$ 组独立蒙特卡洛客流样本，并在固定各方法求得的调度方案下横向评测期望目标、标准差、尾部条件风险价值 $\text{CVaR}_{0.90}$（最坏 10\% 样本均值）、最坏情况损失及相对离散基线的逐样本胜率，结果见表~\ref{tab:exp7} 与图~\ref{fig:exp9}。
 
 \begin{table}[htbp]
@@ -561,7 +561,7 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
 
 表~\ref{tab:exp7} 与图~\ref{fig:exp9} 有力证实了所提全网双层方案在不确定环境下的\textbf{全维度鲁棒优越性}：（1）\textbf{逐样本 100.0\% 严格支配}——在全部 30 组随机客流样本中，\code{BiLevel-Opt 18L} 无一例外全部优于离散枚举基线（平均净降幅 \textbf{1,105.9}），且如图~\ref{fig:exp9}（b）所示，随着随机总客流攀升，14 号线平行分流走廊带来的净降幅由约 850 持续扩大至 \textbf{1,540} 以上，呈现出“越拥堵、优势越显著”的韧性特征；（2）\textbf{抗风险方差与尾部 $\text{CVaR}_{0.90}$ 全面最优}——\code{BiLevel-Opt 18L} 不仅取得最低均值总目标（78,331）与最低波动标准差（6,085，较故障基线压降 50.3\%），更将最坏 10\% 极端高峰下的 $\text{CVaR}_{0.90}$ 压降至 89,158（较离散基线净降 1,406）、最坏情况换乘超载同样保持全组最低，证明自动发掘的多线协同走廊并非过拟合于单一确定需求，而是具备高度普适的结构性抗冲击能力。
 
-\section{结论与展望}
+\section[结论与展望\tocsep Conclusion and Future Work]{结论与展望}
 
 本文围绕超大城市轨道交通核心区段突发短区间中断下的应急发车频率配置问题，沿着“频率凸重构破局 $\to$ 对偶分解认证全局最优 $\to$ 双层闭环逃逸换乘陷阱 $\to$ 实景与鲁棒性验证”的递进脉络，构建了一套理论严密、物理直观且工程优越的连续双层优化框架。主要结论如下：
 \begin{enumerate}
@@ -572,11 +572,8 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
 
 客观审视本文模型边界，未来可沿四个方向进一步深化：（1）接入轨道交通真实自动售检票（AFC）刷卡数据与分时段断面客流，动态校准 OD 需求矩阵与 Logit 选择灵敏度 $\theta$；（2）将单小时稳态排队拓展为多时段动态滚动作业模型，纳入小交路折返、车底周转与乘务排班等整数运行图约束\upcite{17,18}；（3）在统一双层框架中融合车站限流控制与地面接驳公交运力协同\upcite{20,21}；（4）考虑故障修复时长不确定性与列车再生制动能耗，发展随机/鲁棒多目标应急调度理论\upcite{22}。
 
-\medskip
-\noindent{\small\textcolor{ink}{\textbf{附件说明：}本文全部数值实验的 MATLAB 可复现求解源码、实验汇总数据表以及配套上海地铁 18 线交互式应急调度决策可视化原型均另附于独立附件材料中，不计入论文正文。}}
-
 \section*{参考文献}
-\addcontentsline{toc}{section}{参考文献}
+\addcontentsline{toc}{section}{参考文献\tocsep References}
 \begin{ReportReferences}
   \item 孙文瑜, 徐成贤, 朱德通. 最优化方法[M]. 北京: 高等教育出版社, 2010.
   \item Boyd S, Vandenberghe L. Convex Optimization[M]. Cambridge: Cambridge University Press, 2004.
@@ -601,3 +598,46 @@ Softplus：Levenberg–Marquardt & $a=1.030,\,c=1.02$ & \best{11} & \best{0.0113
   \item Gao Y, Kroon L, Schmidt M, Yang L. Rescheduling a metro line in an over-crowded situation after disruptions[J]. \emph{Transportation Research Part B: Methodological}, 2016, 93(Part A): 425--449.
   \item Yin J, Tang T, Yang L, Gao Z, Ran B. Energy-efficient metro train rescheduling with uncertain time-variant passenger demands: An approximate dynamic programming approach[J]. \emph{Transportation Research Part B: Methodological}, 2016, 91: 178--210.
 \end{ReportReferences}
+
+% ==========================================================================
+% 作者简介与贡献（参照 IEEE / 顶刊双栏带头像编排，左 2 右 3 视觉均衡）
+% ==========================================================================
+\needspace{12\baselineskip}
+\section*{作者简介与贡献}
+\addcontentsline{toc}{section}{作者简介与贡献\tocsep Author Biographies and Contributions}
+\begingroup
+\setlength{\parindent}{0pt}
+\newcommand{\AuthorCard}[5]{%
+  \noindent\begin{minipage}[t]{17.5mm}%
+    \vspace{1pt}%
+    \includegraphics[width=16.5mm,height=16.5mm]{#1}%
+  \end{minipage}\hfill
+  \begin{minipage}[t]{\dimexpr\linewidth-19.5mm\relax}%
+    \vspace{0pt}%
+    {\heiti\fontsize{10.2}{13}\selectfont #2}\hspace{1.8mm}{\footnotesize\color{ink}#3}%
+    \hfill{\footnotesize\color{ink}贡献比例\enspace\textcolor{navy}{\textbf{#4}}}\\[2pt]
+    {\footnotesize\color{ink}上海大学\SchoolName}\\[3pt]
+    {\fontsize{8.8}{13.2}\selectfont #5\par}%
+  \end{minipage}%
+}
+\noindent\begin{minipage}[t]{0.482\linewidth}
+  \AuthorCard{\MemberOneAvatar}{\MemberOneName}{组长}{\MemberOneShare}{%
+    负责项目整体研究规划、技术路线设计与团队任务统筹；主导公共交通双层频率优化文献批判性分析，明确离散非凸、不可微排队与双层换乘陷阱等核心瓶颈；主导频率空间凸重构、严格凸性与强对偶/注水投影定理证明及拉格朗日对偶分解核心算法设计；统筹全网实验验证与结果机理剖析；主导论文整体框架搭建、核心章节撰写、技术审核、英文摘要与最终 LaTeX 排版校对；共同承担答辩 PPT 视觉编排，并独立承担项目最终答辩汇报。}
+
+  \vspace{11pt}
+  \AuthorCard{\MemberTwoAvatar}{\MemberTwoName}{组员}{\MemberTwoShare}{%
+    负责上海地铁 18 线双层状态图构建、早高峰全量 84-OD 需求与 2 号线短区间中断仿真平台重构；实现预计算静态整数索引无损加速引擎（零误差提速 5 倍）及 Fisk 流量空间平均 MSA 随机用户均衡模块；主导分层嵌套子空间热启动（$X_3\subset X_8\subset X_{18}$）与两尺度投影 BFGS 双层求解器编程实现及 9 号线“类 Braess 换乘陷阱”逃逸调试；参与核心方法章节撰写，并与组长共同承担最终 LaTeX 排版校对及答辩 PPT 视觉编排。}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.482\linewidth}
+  \AuthorCard{\MemberThreeAvatar}{\MemberThreeName}{组员}{\MemberThreeShare}{%
+    负责第 5 章阻尼 Gauss–Newton 与 Levenberg–Marquardt 非线性最小二乘拥堵光滑化标定模块开发；实现增广拉格朗日（ALM）框架下最速下降、再开始 FR-CG、BFGS 与信赖域折线法（Dog-leg）四类基准求解器及 3/8/18 线收敛阶对比测试；整理消融实验数据与算法复杂度分析。}
+
+  \vspace{11pt}
+  \AuthorCard{\MemberFourAvatar}{\MemberFourName}{组员}{\MemberFourShare}{%
+    负责全量 84-OD 多维参数灵敏度扫描（预算 $B$、调度权重 $\eta$、安全间隔 $h_{\min}$ 与 Logit 灵敏度 $\theta$）；主导 $1.35\times$ 极端大客流压力测试与 30 组蒙特卡洛随机需求扰动鲁棒性实验设计、统计汇总及 $\text{CVaR}_{0.90}$ 尾部风险分析；协助撰写实验分析与运营管理启示。}
+
+  \vspace{11pt}
+  \AuthorCard{\MemberFiveAvatar}{\MemberFiveName}{组员}{\MemberFiveShare}{%
+    负责国内外顶刊文献系统调研、研究现状综述与参考文献规范化整理；主导上海地铁 18 线真实矢量拓扑清洗、300 DPI 实景对比三联图及全套学术可视化图表制作；开发零依赖交互式 18 线应急调度演示前端，协助实验图表数据核对。}
+\end{minipage}
+\endgroup

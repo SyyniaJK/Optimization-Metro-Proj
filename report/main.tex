@@ -1,27 +1,59 @@
 % !TeX program = xelatex
 % !TeX encoding = UTF-8
-% 在 config.tex 填写课程信息，在 body.tex 写正文。编译本文件。
+% 在 config.tex 填写课程与 5 位组员信息，在 body.tex 写正文。编译本文件。
 \documentclass{shureport}
 \usepackage{tikz,fancyhdr,amsthm,algorithm,algpseudocode}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
 \input{config}
 \input{layout}
+% 中英双语目录标题
+\renewcommand\contentsname{目录\enspace/\enspace Contents}
 \begin{document}
 \raggedbottom
 \ifShowCover\input{cover}\fi
-\title{\heiti\ReportTitle}
-\author{\ifdefempty{\StudentName}{}{\StudentName\quad\StudentID\\[2pt]}\normalfont 上海大学\SchoolName\quad\ReportDate}
+
+% ==================== 独立英文标题与英文摘要页（位于中文摘要之前） ====================
+\title{\TitleEnglish}
+\author{%
+  \textbf{\MemberOneEn}\qquad
+  \textbf{\MemberTwoEn}\qquad
+  \textbf{\MemberThreeEn}\qquad
+  \textbf{\MemberFourEn}\qquad
+  \textbf{\MemberFiveEn}\\[5pt]
+  \normalfont \SchoolEnglish, Shanghai University%
+}
 \maketitle
+\thispagestyle{plain}
+\ifShowAbstract
+  \begin{SHUAbstract}{Abstract}
+  \input{abstract_en}
+  \end{SHUAbstract}
+\fi
+\clearpage
+
+% ==================== 独立中文标题与中文摘要页 ====================
+\SHUSecondTitle{\heiti\ReportTitle}{%
+  \textbf{\MemberOneName}\qquad
+  \textbf{\MemberTwoName}\qquad
+  \textbf{\MemberThreeName}\qquad
+  \textbf{\MemberFourName}\qquad
+  \textbf{\MemberFiveName}\\[5pt]
+  \normalfont 上海大学\SchoolName%
+}
 \thispagestyle{plain}
 \ifShowAbstract
   \begin{SHUAbstract}{摘要}
   \input{abstract}
   \end{SHUAbstract}
 \fi
+\clearpage
+
+% ==================== 独立新一页：中英双语目录 ====================
 \ifShowTOC
   \tableofcontents
   \clearpage
 \fi
+
 \input{body}
 \ifShowExample\clearpage\input{examples}\fi
 \end{document}

@@ -17,6 +17,7 @@
 
 \newcommand{\best}[1]{\textcolor{winner}{\textbf{#1}}}
 \newcommand{\second}[1]{\textcolor{runner}{\textbf{#1}}}
+\newcommand{\tocsep}{\texorpdfstring{\enspace/\enspace}{ / }}
 \newcommand{\sci}[2]{\ensuremath{#1\!\times\!10^{#2}}}
 \newcommand{\chart}[2]{\begin{figure}[htbp]\centering
   \includegraphics[width=.98\linewidth,height=.48\textheight,keepaspectratio]{#1}
@@ -29,14 +30,17 @@
 \setlength{\intextsep}{9pt plus 1pt minus 1pt}
 \setlength{\abovecaptionskip}{4pt}
 \setlength{\belowcaptionskip}{3pt}
-% 适度放宽行间公式上下间距与多行对齐公式内部行距，提升数学阅读舒适度
+% 放宽行间公式上下留白与多行对齐公式内部行距（挂钩到 \normalsize 避免被重置）
 \setlength{\jot}{6.5pt}
-\AtBeginDocument{%
-  \setlength{\abovedisplayskip}{10pt plus 2.5pt minus 2pt}%
-  \setlength{\belowdisplayskip}{10pt plus 2.5pt minus 2pt}%
-  \setlength{\abovedisplayshortskip}{7pt plus 2pt minus 1.5pt}%
-  \setlength{\belowdisplayshortskip}{7pt plus 2pt minus 1.5pt}%
+\makeatletter
+\g@addto@macro\normalsize{%
+  \setlength{\abovedisplayskip}{12pt plus 3pt minus 2pt}%
+  \setlength{\belowdisplayskip}{12pt plus 3pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{8pt plus 2pt minus 2pt}%
+  \setlength{\belowdisplayshortskip}{10pt plus 2pt minus 2pt}%
 }
+\makeatother
+\AtBeginDocument{\setlength{\headwidth}{\textwidth}}
 \pagestyle{fancy}\fancyhf{}\setlength{\headheight}{15pt}
 \fancyhead[L]{\small\color{ink}\CourseName}
 \fancyhead[R]{\small\color{ink}\ifdefempty{\ShortTitle}{\ReportType}{\ShortTitle}}
